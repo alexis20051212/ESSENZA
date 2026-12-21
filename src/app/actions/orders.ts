@@ -29,6 +29,10 @@ export async function placeOrders(
   if (isBlocked(profile)) return { ok: [], errors: lines.map((l) => ({ productId: l.productId, message: "Tu cuenta está suspendida." })) };
   if (!["paypal", "tarjeta", "efectivo"].includes(paymentMethod))
     return { ok: [], errors: [{ productId: "", message: "Método de pago inválido." }] };
+  if (!Array.isArray(lines) || lines.length === 0 || lines.length > 30)
+    return { ok: [], errors: [{ productId: "", message: "El carrito no es válido." }] };
+  if (typeof address !== "string" || address.length > 200)
+    return { ok: [], errors: [{ productId: "", message: "La dirección es demasiado larga." }] };
   if (paymentMethod === "tarjeta" && !stripeConfigured())
     return { ok: [], errors: [{ productId: "", message: "El pago con tarjeta aún no está configurado en la página." }] };
 

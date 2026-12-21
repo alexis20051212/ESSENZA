@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireUser } from "@/lib/auth";
+import { isBlocked, requireUser } from "@/lib/auth";
 import { REPORT_REASONS } from "@/lib/types";
 import type { FormState } from "./auth";
 
@@ -12,6 +12,7 @@ export async function createReport(_: FormState, formData: FormData): Promise<Fo
   if (!(reason in REPORT_REASONS)) return { error: "Motivo inválido." };
   const description = String(formData.get("description") ?? "").trim();
   if (description.length < 5) return { error: "Describe el problema con un poco más de detalle." };
+  if (description.length > 2000) return { error: "La descripción es demasiado larga (máx. 2000 caracteres)." };
 
   const { error } = await supabase.from("reports").insert({
     reporter_id: user.id,
@@ -21,14 +22,18 @@ export async function createReport(_: FormState, formData: FormData): Promise<Fo
     reason,
     description,
   });
-  if (error) return { error: "No se pudo enviar el reporte." };
+  if (error)
+    return { error: error.message.includes("Demasiados") ? error.message : "No se pudo enviar el reporte." };
   revalidatePath("/perfil");
   return { ok: "Reporte enviado. El administrador lo revisará." };
 }
 
 // Módulo 7: calificación después de la entrega
 export async function createReview(_: FormState, formData: FormData): Promise<FormState> {
-  const { supabase, user } = await requireUser();
+  const { supabase, user, profile } = await requireUser();
+  if (isBlocked(profile)) return { error: "Tu cuenta está suspendida." };
+  const comment = String(formData.get("comment") ?? "").trim();
+  if (comment.length > 1000) return { error: "El comentario es demasiado largo (máx. 1000 caracteres)." };
   const orderId = String(formData.get("order_id"));
   const rating = Number(formData.get("rating"));
   const sellerRating = Number(formData.get("seller_rating"));
@@ -50,7 +55,7 @@ export async function createReview(_: FormState, formData: FormData): Promise<Fo
     buyer_id: user.id,
     rating,
     seller_rating: sellerRating,
-    comment: String(formData.get("comment") ?? "").trim() || null,
+    comment: comment || null,
   });
   if (error) return { error: error.code === "23505" ? "Ya calificaste este pedido." : "No se pudo guardar." };
   revalidatePath("/perfil");

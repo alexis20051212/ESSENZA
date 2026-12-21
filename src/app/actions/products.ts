@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isBlocked, requireUser } from "@/lib/auth";
+import { checkImage } from "@/lib/uploads";
 import { SEASONS } from "@/lib/types";
 import type { FormState } from "./auth";
 
@@ -20,13 +21,19 @@ export async function saveProduct(_: FormState, formData: FormData): Promise<For
   const price = Number(formData.get("price"));
   const stock = Number(formData.get("stock"));
   if (!name || !brand) return { error: "Nombre y marca son obligatorios." };
-  if (!(ml > 0) || !(price >= 0) || !(stock >= 0) || !Number.isInteger(stock))
+  if (name.length > 120 || brand.length > 80) return { error: "El nombre o la marca son demasiado largos." };
+  if (!(ml > 0 && ml <= 5000 && Number.isInteger(ml)) || !(price > 0 && price <= 1_000_000) || !(stock >= 0 && stock <= 10_000) || !Number.isInteger(stock))
     return { error: "Revisa mililitros, precio y stock." };
+  const description = String(formData.get("description") ?? "").trim();
+  if (description.length > 4000) return { error: "La descripción es demasiado larga (máx. 4000 caracteres)." };
+  const batchCode = String(formData.get("batch_code") ?? "").trim();
+  if (batchCode.length > 60) return { error: "El código de lote es demasiado largo." };
 
   const notes = String(formData.get("notes") ?? "")
     .split(",")
     .map((n) => n.trim().toLowerCase())
-    .filter(Boolean);
+    .filter((n) => n && n.length <= 40)
+    .slice(0, 15);
   const seasons = formData.getAll("seasons").map(String).filter((s) => SEASONS.includes(s));
 
   // Al editar, la prueba y las fotos actuales se leen de la base (no del formulario).
@@ -40,10 +47,12 @@ export async function saveProduct(_: FormState, formData: FormData): Promise<For
   // Fotos: las que se conservan (solo si ya eran de esta publicación) + nuevas
   const images = formData.getAll("keep_images").map(String).filter((u) => current?.images.includes(u));
   const files = formData.getAll("images").filter((f): f is File => f instanceof File && f.size > 0);
+  if (images.length + files.length > MAX_IMAGES) return { error: `Máximo ${MAX_IMAGES} fotos.` };
   for (const file of files) {
-    if (!file.type.startsWith("image/")) return { error: "Las fotos deben ser imágenes." };
-    const path = `${user.id}/${crypto.randomUUID()}.${file.name.split(".").pop() || "jpg"}`;
-    const { error } = await supabase.storage.from("perfumes").upload(path, file);
+    const img = await checkImage(file);
+    if ("error" in img) return { error: img.error };
+    const path = `${user.id}/${crypto.randomUUID()}.${img.ext}`;
+    const { error } = await supabase.storage.from("perfumes").upload(path, img.body, { contentType: img.contentType });
     if (error) return { error: "No se pudo subir una de las fotos." };
     images.push(supabase.storage.from("perfumes").getPublicUrl(path).data.publicUrl);
   }
@@ -54,8 +63,10 @@ export async function saveProduct(_: FormState, formData: FormData): Promise<For
   let proof_path = current?.proof_path ?? null;
   const proof = formData.get("proof");
   if (proof instanceof File && proof.size > 0) {
-    proof_path = `${user.id}/${crypto.randomUUID()}.${proof.name.split(".").pop() || "jpg"}`;
-    const { error } = await supabase.storage.from("pruebas").upload(proof_path, proof);
+    const doc = await checkImage(proof, { allowPdf: true });
+    if ("error" in doc) return { error: doc.error };
+    proof_path = `${user.id}/${crypto.randomUUID()}.${doc.ext}`;
+    const { error } = await supabase.storage.from("pruebas").upload(proof_path, doc.body, { contentType: doc.contentType });
     if (error) return { error: "No se pudo subir la prueba de autenticidad." };
   }
 
@@ -64,14 +75,14 @@ export async function saveProduct(_: FormState, formData: FormData): Promise<For
     name,
     brand,
     summary: String(formData.get("summary") ?? "").trim().slice(0, 160),
-    description: String(formData.get("description") ?? "").trim(),
+    description,
     notes,
     seasons,
     ml,
     price,
     stock,
     images,
-    batch_code: String(formData.get("batch_code") ?? "").trim() || null,
+    batch_code: batchCode || null,
     proof_path,
   };
 

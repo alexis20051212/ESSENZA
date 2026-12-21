@@ -5,7 +5,7 @@ Next.js 16 + Supabase. Diseño minimalista en blanco y negro, al estilo de las t
 ## Puesta en marcha
 
 1. Crea un proyecto en [supabase.com](https://supabase.com).
-2. En **SQL Editor** ejecuta, en este orden, `supabase/schema.sql` (tablas, roles, RLS, funciones y buckets), `supabase/stripe.sql` (pagos y comisión) y `supabase/security.sql`.
+2. En **SQL Editor** ejecuta, en este orden, `supabase/schema.sql` (tablas, roles, RLS, funciones y buckets), `supabase/stripe.sql` (pagos y comisión), `supabase/security.sql` y `supabase/hardening.sql`.
 3. Copia `.env.local.example` a `.env.local` y pon la URL y la *publishable key* (Project Settings → API).
 4. `npm install` y `npm run dev` → http://localhost:3000
 5. Para pruebas puedes desactivar la confirmación de correo en Authentication → Providers → Email.
@@ -53,6 +53,18 @@ Configuración (modo prueba):
    con los eventos `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`,
    `checkout.session.async_payment_failed` y `account.updated` (este último «de cuentas conectadas»).
 5. Tarjeta de prueba: `4242 4242 4242 4242`, cualquier fecha futura y cualquier CVC.
+
+## Seguridad
+
+- **Base de datos (RLS):** cada usuario solo ve y cambia lo suyo; rol, sanciones, verificación y cuenta Stripe no se pueden autoasignar.
+- **Archivos:** solo JPG, PNG o WEBP (y PDF para las facturas), máximo 5 MB; se revisa el contenido real del archivo, no su nombre.
+  Las fotos solo pueden venir del almacenamiento propio del vendedor.
+- **Textos:** largo máximo en todos los campos, tanto en la página como en la base.
+- **Reportes:** solo cuentas activas, máximo 10 al día, y solo sobre pedidos propios. Quien recibe un reporte no ve quién lo hizo.
+- **Pagos:** la tarjeta solo pasa por Stripe; el dinero se retiene hasta la entrega; webhook firmado.
+- **Navegador:** cabeceras de seguridad (CSP, anti-iframe, HSTS en producción) en `next.config.ts`.
+- **Cuentas:** contraseñas de 8+ caracteres con letras y números; mensajes que no revelan si un correo ya existe.
+  Activa en Supabase → Authentication → **Leaked password protection** para rechazar contraseñas filtradas.
 
 ## Pendiente
 

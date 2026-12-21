@@ -24,7 +24,8 @@ export async function signIn(_: FormState, formData: FormData): Promise<FormStat
     email: String(formData.get("email") ?? "").trim(),
     password: String(formData.get("password") ?? ""),
   });
-  if (error) return { error: "Correo o contraseña incorrectos." };
+  if (error)
+    return { error: error.status === 429 ? "Demasiados intentos. Espera unos minutos." : "Correo o contraseña incorrectos." };
   revalidatePath("/", "layout");
   redirect(safeNext(formData.get("next")));
 }
@@ -36,7 +37,10 @@ export async function signUp(_: FormState, formData: FormData): Promise<FormStat
   const full_name = String(formData.get("full_name") ?? "").trim();
 
   if (!full_name) return { error: "Escribe tu nombre." };
-  if (password.length < 8) return { error: "La contraseña debe tener al menos 8 caracteres." };
+  if (full_name.length > 80 || email.length > 254) return { error: "El nombre o el correo son demasiado largos." };
+  if (password.length < 8 || password.length > 72) return { error: "La contraseña debe tener entre 8 y 72 caracteres." };
+  if (!/[a-zA-Z]/.test(password) || !/[0-9]/.test(password))
+    return { error: "La contraseña debe tener al menos una letra y un número." };
 
   const meta: Record<string, unknown> = {
     role,
@@ -51,6 +55,7 @@ export async function signUp(_: FormState, formData: FormData): Promise<FormStat
     const store_name = String(formData.get("store_name") ?? "").trim();
     const store_address = String(formData.get("store_address") ?? "").trim();
     if (!store_name) return { error: "Escribe el nombre de tu tienda o marca." };
+    if (store_name.length > 80 || store_address.length > 200) return { error: "El nombre o la dirección de la tienda son demasiado largos." };
     if (has_store && !store_address) return { error: "Escribe la dirección de tu tienda." };
     if (formData.get("accept_authenticity") !== "on")
       return { error: "Debes aceptar el compromiso de autenticidad." };
@@ -59,7 +64,12 @@ export async function signUp(_: FormState, formData: FormData): Promise<FormStat
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({ email, password, options: { data: meta } });
-  if (error) return { error: error.message };
+  // Mensaje genérico: no revela si el correo ya tiene cuenta.
+  if (error) {
+    if (error.code === "weak_password") return { error: "Esa contraseña es muy débil o aparece en filtraciones. Elige otra." };
+    if (error.status === 429) return { error: "Demasiados intentos. Espera unos minutos." };
+    return { error: "No se pudo crear la cuenta. Revisa tus datos o inicia sesión si ya tienes una." };
+  }
 
   // Si el proyecto pide confirmar el correo, no habrá sesión todavía.
   if (!data.session) return { ok: "Te enviamos un correo para confirmar tu cuenta. Luego inicia sesión." };

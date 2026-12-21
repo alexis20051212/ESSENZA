@@ -13,7 +13,7 @@ export async function updateReport(formData: FormData) {
   if (!["pendiente", "en_revision", "resuelto", "descartado"].includes(status)) return;
   await supabase
     .from("reports")
-    .update({ status, admin_note: String(formData.get("admin_note") ?? "").trim() || null })
+    .update({ status, admin_note: String(formData.get("admin_note") ?? "").trim().slice(0, 1000) || null })
     .eq("id", String(formData.get("id")));
   revalidatePath("/admin");
 }
@@ -24,8 +24,9 @@ export async function sanctionUser(formData: FormData) {
   const id = String(formData.get("id"));
   if (id === user.id) return;
   const action = String(formData.get("action"));
-  const note = String(formData.get("note") ?? "").trim() || null;
-  const days = Math.max(1, Number(formData.get("days")) || 7);
+  if (!["suspender", "banear", "reactivar"].includes(action)) return;
+  const note = String(formData.get("note") ?? "").trim().slice(0, 500) || null;
+  const days = Math.min(365, Math.max(1, Math.floor(Number(formData.get("days")) || 7)));
 
   const update =
     action === "suspender"

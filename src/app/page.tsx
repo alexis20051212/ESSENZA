@@ -8,15 +8,22 @@ import { EssenceHero } from "@/components/EssenceDrops";
 type SP = { q?: string; nota?: string; min?: string; max?: string; orden?: string };
 
 export default async function Home({ searchParams }: { searchParams: Promise<SP> }) {
-  const sp = await searchParams;
+  const raw = await searchParams;
+  // Un parámetro repetido (?q=a&q=b) llega como lista: se toma solo el primero.
+  const sp = Object.fromEntries(
+    Object.entries(raw).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]),
+  ) as SP;
   const { supabase, user } = await getSession();
 
   let query = supabase.from("product_listing").select("*");
-  const q = sp.q?.trim().replace(/[,()%]/g, " ");
+  // Solo letras, números, espacios y guiones: nada que pueda alterar el filtro de la consulta.
+  const q = sp.q?.normalize("NFC").replace(/[^\p{L}\p{N}\s'-]/gu, " ").trim().slice(0, 60);
   if (q) query = query.or(`name.ilike.%${q}%,brand.ilike.%${q}%`);
-  if (sp.nota?.trim()) query = query.contains("notes", [sp.nota.trim().toLowerCase()]);
-  if (sp.min) query = query.gte("price", Number(sp.min));
-  if (sp.max) query = query.lte("price", Number(sp.max));
+  if (sp.nota?.trim()) query = query.contains("notes", [sp.nota.trim().toLowerCase().slice(0, 40)]);
+  const min = Number(sp.min);
+  const max = Number(sp.max);
+  if (sp.min && Number.isFinite(min)) query = query.gte("price", min);
+  if (sp.max && Number.isFinite(max)) query = query.lte("price", max);
 
   switch (sp.orden) {
     case "precio_asc":

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useCart, type CartItem } from "@/components/CartProvider";
+import { PENDING_KEY } from "@/components/ClearPaidCart";
 import { PerfumeImage } from "@/components/ui";
 import { money } from "@/lib/types";
 import { placeOrders, type CheckoutResult } from "@/app/actions/orders";
@@ -14,7 +15,15 @@ const PAYMENTS = [
   { id: "efectivo", label: "Efectivo al recibir / recoger" },
 ] as const;
 
-export default function CartView({ defaultAddress }: { defaultAddress: string }) {
+export default function CartView({
+  defaultAddress,
+  cardEnabled,
+  cancelled,
+}: {
+  defaultAddress: string;
+  cardEnabled: boolean;
+  cancelled: boolean;
+}) {
   const { items, setQty, remove } = useCart();
   const [delivery, setDelivery] = useState<Record<string, Delivery>>({});
   const [useOther, setUseOther] = useState(!defaultAddress);
@@ -35,6 +44,14 @@ export default function CartView({ defaultAddress }: { defaultAddress: string })
   const needsAddress = groups.some(([sid, g]) => methodFor(sid, g[0].hasStore) === "domicilio");
   const address = useOther ? otherAddress : defaultAddress;
   const total = items.reduce((s, i) => s + i.price * i.quantity, 0);
+  // Vendedores del carrito que todavía no aceptan tarjeta.
+  const noCard = [...new Set(items.filter((i) => i.acceptsCard === false).map((i) => i.storeName ?? "Un vendedor"))];
+  const cardReason = !cardEnabled
+    ? "El pago con tarjeta aún no está disponible."
+    : noCard.length
+      ? `${noCard.join(", ")} aún no acepta${noCard.length > 1 ? "n" : ""} tarjeta.`
+      : null;
+  const selectedPayment = payment === "tarjeta" && cardReason ? "efectivo" : payment;
 
   function checkout() {
     if (needsAddress && !address.trim()) {
@@ -45,8 +62,14 @@ export default function CartView({ defaultAddress }: { defaultAddress: string })
       const r = await placeOrders(
         items.map((i) => ({ productId: i.productId, quantity: i.quantity, deliveryMethod: methodFor(i.sellerId, i.hasStore) })),
         address,
-        payment,
+        selectedPayment,
       );
+      if (r.redirectUrl) {
+        // Se paga en Stripe. El carrito se vacía al volver con el pago hecho.
+        sessionStorage.setItem(PENDING_KEY, JSON.stringify(r.ok));
+        window.location.href = r.redirectUrl;
+        return;
+      }
       r.ok.forEach((id) => remove(id));
       setResult(r);
     });
@@ -69,6 +92,11 @@ export default function CartView({ defaultAddress }: { defaultAddress: string })
   return (
     <div className="pt-10">
       <h1 className="heading mb-10">Carrito</h1>
+      {cancelled && (
+        <p className="mb-8 border border-line bg-soft px-4 py-3 text-sm">
+          Cancelaste el pago con tarjeta. No se te cobró nada y tus perfumes siguen en el carrito.
+        </p>
+      )}
       <div className="grid gap-12 lg:grid-cols-[1.6fr_1fr]">
         <div className="space-y-10">
           {groups.map(([sellerId, g]) => {
@@ -147,16 +175,37 @@ export default function CartView({ defaultAddress }: { defaultAddress: string })
           <div>
             <p className="eyebrow mb-3">Método de pago</p>
             <div className="space-y-2">
-              {PAYMENTS.map((p) => (
-                <label key={p.id} className={`flex cursor-pointer items-center gap-3 border bg-white px-4 py-3 text-sm ${payment === p.id ? "border-ink" : "border-line"}`}>
-                  <input type="radio" name="pay" checked={payment === p.id} onChange={() => setPayment(p.id)} className="accent-black" />
-                  {p.label}
-                </label>
-              ))}
+              {PAYMENTS.map((p) => {
+                const disabled = p.id === "tarjeta" && !!cardReason;
+                return (
+                  <label
+                    key={p.id}
+                    className={`flex items-center gap-3 border bg-white px-4 py-3 text-sm ${disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"} ${selectedPayment === p.id ? "border-ink" : "border-line"}`}
+                  >
+                    <input
+                      type="radio"
+                      name="pay"
+                      disabled={disabled}
+                      checked={selectedPayment === p.id}
+                      onChange={() => setPayment(p.id)}
+                      className="accent-black"
+                    />
+                    <span>
+                      {p.label}
+                      {disabled && <span className="mt-0.5 block text-xs text-muted">{cardReason}</span>}
+                    </span>
+                  </label>
+                );
+              })}
             </div>
-            {payment !== "efectivo" && (
+            {selectedPayment === "tarjeta" && (
               <p className="mt-2 text-xs text-muted">
-                Pago de demostración: el pedido se registra, pero aún no se cobra. La pasarela de {payment === "paypal" ? "PayPal" : "tarjeta"} se conecta en un siguiente paso.
+                Pagarás en la página segura de Stripe. Tus datos de tarjeta no pasan por ESSENZA.
+              </p>
+            )}
+            {selectedPayment === "paypal" && (
+              <p className="mt-2 text-xs text-muted">
+                Pago de demostración: el pedido se registra, pero aún no se cobra. PayPal se conecta en un siguiente paso.
               </p>
             )}
           </div>
@@ -174,7 +223,7 @@ export default function CartView({ defaultAddress }: { defaultAddress: string })
               </ul>
             ) : null}
             <button onClick={checkout} disabled={pending} className="btn mt-5 w-full">
-              {pending ? "Procesando…" : "Finalizar compra"}
+              {pending ? "Procesando…" : selectedPayment === "tarjeta" ? "Pagar con tarjeta" : "Finalizar compra"}
             </button>
           </div>
         </aside>

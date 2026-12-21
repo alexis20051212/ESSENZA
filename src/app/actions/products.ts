@@ -29,8 +29,16 @@ export async function saveProduct(_: FormState, formData: FormData): Promise<For
     .filter(Boolean);
   const seasons = formData.getAll("seasons").map(String).filter((s) => SEASONS.includes(s));
 
-  // Fotos: las que se conservan + nuevas
-  const images = formData.getAll("keep_images").map(String);
+  // Al editar, la prueba y las fotos actuales se leen de la base (no del formulario).
+  let current: { images: string[]; proof_path: string | null } | null = null;
+  if (id) {
+    const { data } = await supabase.from("products").select("images, proof_path").eq("id", id).eq("seller_id", user.id).maybeSingle();
+    if (!data) return { error: "Publicación no encontrada." };
+    current = data;
+  }
+
+  // Fotos: las que se conservan (solo si ya eran de esta publicación) + nuevas
+  const images = formData.getAll("keep_images").map(String).filter((u) => current?.images.includes(u));
   const files = formData.getAll("images").filter((f): f is File => f instanceof File && f.size > 0);
   for (const file of files) {
     if (!file.type.startsWith("image/")) return { error: "Las fotos deben ser imágenes." };
@@ -43,7 +51,7 @@ export async function saveProduct(_: FormState, formData: FormData): Promise<For
   if (images.length > MAX_IMAGES) return { error: `Máximo ${MAX_IMAGES} fotos.` };
 
   // Prueba de autenticidad (factura / ticket), privada: solo la ve el admin.
-  let proof_path = (formData.get("current_proof") as string) || null;
+  let proof_path = current?.proof_path ?? null;
   const proof = formData.get("proof");
   if (proof instanceof File && proof.size > 0) {
     proof_path = `${user.id}/${crypto.randomUUID()}.${proof.name.split(".").pop() || "jpg"}`;
@@ -79,7 +87,8 @@ export async function saveProduct(_: FormState, formData: FormData): Promise<For
 
 // Archivar o republicar una publicación.
 export async function setProductActive(formData: FormData) {
-  const { supabase, user } = await requireUser(["vendedor"]);
+  const { supabase, user, profile } = await requireUser(["vendedor"]);
+  if (isBlocked(profile)) return;
   await supabase
     .from("products")
     .update({ is_active: formData.get("active") === "true" })
@@ -90,7 +99,8 @@ export async function setProductActive(formData: FormData) {
 }
 
 export async function deleteProduct(formData: FormData) {
-  const { supabase, user } = await requireUser(["vendedor"]);
+  const { supabase, user, profile } = await requireUser(["vendedor"]);
+  if (isBlocked(profile)) return;
   await supabase.from("products").delete().eq("id", String(formData.get("id"))).eq("seller_id", user.id);
   revalidatePath("/");
   redirect("/vender");

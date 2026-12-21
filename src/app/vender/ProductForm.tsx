@@ -3,17 +3,18 @@
 /* eslint-disable @next/next/no-img-element */
 import { useActionState, useState } from "react";
 import { saveProduct } from "@/app/actions/products";
-import { SEASONS, type Product } from "@/lib/types";
+import { CARD_COMMISSION, SEASONS, money, type Product } from "@/lib/types";
 
 export default function ProductForm({ product }: { product?: Product }) {
   const [state, action, pending] = useActionState(saveProduct, undefined);
   const [keep, setKeep] = useState<string[]>(product?.images ?? []);
   const [previews, setPreviews] = useState<string[]>([]);
+  const [price, setPrice] = useState(product?.price ? String(product.price) : "");
+  const priceNum = Number(price);
 
   return (
     <form action={action} className="grid gap-10 lg:grid-cols-[1fr_1fr]">
       {product && <input type="hidden" name="id" value={product.id} />}
-      {product?.proof_path && <input type="hidden" name="current_proof" value={product.proof_path} />}
       {keep.map((src) => (
         <input key={src} type="hidden" name="keep_images" value={src} />
       ))}
@@ -59,7 +60,21 @@ export default function ProductForm({ product }: { product?: Product }) {
           </div>
           <div>
             <label className="label">Precio</label>
-            <input name="price" type="number" min={0} step="0.01" defaultValue={product?.price} required className="field" />
+            <input
+              name="price"
+              type="number"
+              min={0}
+              step="0.01"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              required
+              className="field"
+            />
+            {priceNum > 0 && (
+              <p className="mt-1 text-[11px] text-muted">
+                Con tarjeta recibes {money(priceNum * (1 - CARD_COMMISSION))} (comisión {Math.round(CARD_COMMISSION * 100)} %).
+              </p>
+            )}
           </div>
           <div>
             <label className="label">Stock</label>

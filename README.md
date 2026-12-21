@@ -5,7 +5,7 @@ Next.js 16 + Supabase. Diseño minimalista en blanco y negro, al estilo de las t
 ## Puesta en marcha
 
 1. Crea un proyecto en [supabase.com](https://supabase.com).
-2. En **SQL Editor** pega y ejecuta todo `supabase/schema.sql` (tablas, roles, seguridad RLS, funciones y buckets de fotos).
+2. En **SQL Editor** ejecuta, en este orden, `supabase/schema.sql` (tablas, roles, RLS, funciones y buckets), `supabase/stripe.sql` (pagos y comisión) y `supabase/security.sql`.
 3. Copia `.env.local.example` a `.env.local` y pon la URL y la *publishable key* (Project Settings → API).
 4. `npm install` y `npm run dev` → http://localhost:3000
 5. Para pruebas puedes desactivar la confirmación de correo en Authentication → Providers → Email.
@@ -30,6 +30,30 @@ Cada publicación lleva el código de lote y una foto de la factura o ticket (bu
 El admin la revisa en **Admin → Autenticidad** y, si la aprueba, aparece la insignia «Original verificado».
 Si el vendedor cambia la prueba, vuelve a quedar pendiente.
 
+## Pagos con tarjeta (Stripe Connect, 5 % de comisión)
+
+- El comprador paga en la página segura de Stripe (Checkout). Los datos de la tarjeta nunca pasan por ESSENZA.
+- El cobro entra a la cuenta Stripe de la página y, al confirmarse, se transfiere a cada vendedor su parte:
+  **total − 5 %** (`card_commission_rate()` en la base y `CARD_COMMISSION` en `src/lib/types.ts`).
+  La tarifa de Stripe por procesar la tarjeta la paga la página, de su comisión.
+- Cada vendedor conecta su cuenta en **Perfil → Mi tienda → Conectar con Stripe**. Hasta entonces sus perfumes solo se pagan en efectivo.
+- El stock se reserva 30 min mientras se paga; si el pago se cancela o vence, se libera.
+- Si el vendedor cancela un pedido pagado, se recupera su transferencia y se reembolsa al comprador.
+- En efectivo no hay comisión.
+
+Configuración (modo prueba):
+
+1. Crea una cuenta en [stripe.com](https://stripe.com), activa **Connect** (Settings → Connect) y copia la clave secreta de prueba (`sk_test_…`).
+2. En `.env.local` pon `STRIPE_SECRET_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (Supabase → Project Settings → API Keys) y `STRIPE_WEBHOOK_SECRET`.
+3. En local, instala la [Stripe CLI](https://docs.stripe.com/stripe-cli) y ejecuta
+   `stripe listen --forward-to localhost:3000/api/stripe/webhook --forward-connect-to localhost:3000/api/stripe/webhook`.
+   Copia el `whsec_…` que muestra en `STRIPE_WEBHOOK_SECRET` y reinicia `npm run dev`.
+4. En producción, crea el webhook en Stripe → Developers → Webhooks apuntando a `https://TU-DOMINIO/api/stripe/webhook`
+   con los eventos `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`,
+   `checkout.session.async_payment_failed` y `account.updated` (este último «de cuentas conectadas»).
+5. Tarjeta de prueba: `4242 4242 4242 4242`, cualquier fecha futura y cualquier CVC.
+
 ## Pendiente
 
-- PayPal y tarjeta son de demostración: el pedido se registra pero no se cobra. Falta conectar una pasarela (PayPal / Stripe / Mercado Pago).
+- PayPal sigue siendo de demostración: el pedido se registra pero no se cobra.
+- Comisión sobre pagos en efectivo (hoy no se cobra).

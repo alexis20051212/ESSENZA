@@ -2,6 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser, isBlocked } from "@/lib/auth";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getStripe, siteUrl, stripeConfigured, toCents } from "@/lib/stripe";
+import { refundOrder } from "@/lib/payments";
 
 export type CheckoutLine = {
   productId: string;
@@ -10,24 +13,29 @@ export type CheckoutLine = {
 };
 
 export type CheckoutResult = {
-  ok: string[]; // productIds comprados
+  ok: string[]; // productIds comprados (o reservados mientras se paga con tarjeta)
   errors: { productId: string; message: string }[];
+  redirectUrl?: string; // página de pago de Stripe
 };
 
 // Módulo 3: crea un pedido por perfume. La función place_order valida stock y descuenta.
+// Con tarjeta, los pedidos quedan "pago pendiente" y se manda al cliente a pagar en Stripe.
 export async function placeOrders(
   lines: CheckoutLine[],
   address: string,
   paymentMethod: "paypal" | "tarjeta" | "efectivo",
 ): Promise<CheckoutResult> {
-  const { supabase, profile } = await requireUser();
+  const { supabase, user, profile } = await requireUser();
   if (isBlocked(profile)) return { ok: [], errors: lines.map((l) => ({ productId: l.productId, message: "Tu cuenta está suspendida." })) };
   if (!["paypal", "tarjeta", "efectivo"].includes(paymentMethod))
     return { ok: [], errors: [{ productId: "", message: "Método de pago inválido." }] };
+  if (paymentMethod === "tarjeta" && !stripeConfigured())
+    return { ok: [], errors: [{ productId: "", message: "El pago con tarjeta aún no está configurado en la página." }] };
 
   const result: CheckoutResult = { ok: [], errors: [] };
+  const orderIds: string[] = [];
   for (const l of lines) {
-    const { error } = await supabase.rpc("place_order", {
+    const { data, error } = await supabase.rpc("place_order", {
       p_product_id: l.productId,
       p_quantity: l.quantity,
       p_delivery_method: l.deliveryMethod,
@@ -35,19 +43,62 @@ export async function placeOrders(
       p_payment_method: paymentMethod,
     });
     if (error) result.errors.push({ productId: l.productId, message: error.message });
-    else result.ok.push(l.productId);
+    else {
+      result.ok.push(l.productId);
+      orderIds.push(data as string);
+    }
   }
+
+  if (paymentMethod === "tarjeta" && orderIds.length) {
+    const db = createAdminClient();
+    try {
+      const { data: orders } = await db
+        .from("orders")
+        .select("id, product_name, unit_price, quantity")
+        .in("id", orderIds)
+        .eq("buyer_id", user.id);
+      const base = await siteUrl();
+      const session = await getStripe().checkout.sessions.create({
+        mode: "payment",
+        currency: "mxn",
+        customer_email: user.email,
+        line_items: (orders ?? []).map((o) => ({
+          quantity: o.quantity,
+          price_data: { currency: "mxn", unit_amount: toCents(o.unit_price), product_data: { name: o.product_name } },
+        })),
+        payment_intent_data: { transfer_group: orderIds[0], metadata: { buyer_id: user.id } },
+        metadata: { buyer_id: user.id },
+        expires_at: Math.floor(Date.now() / 1000) + 30 * 60, // 30 min para pagar; después se libera el stock
+        success_url: `${base}/perfil?tab=compras&pago=ok&session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${base}/carrito?pago=cancelado&session_id={CHECKOUT_SESSION_ID}`,
+      });
+      await db.from("orders").update({ stripe_session_id: session.id }).in("id", orderIds);
+      result.redirectUrl = session.url ?? undefined;
+    } catch (e) {
+      console.error("No se pudo crear el pago en Stripe", e);
+      await db.rpc("release_unpaid_orders", { p_order_ids: orderIds });
+      return { ok: [], errors: [{ productId: "", message: "No se pudo iniciar el pago con tarjeta. Inténtalo de nuevo." }] };
+    }
+  }
+
   revalidatePath("/perfil");
   revalidatePath("/");
   return result;
 }
 
 // Módulo 7: el vendedor marca vendido / entregado (o cancela y se repone el stock).
+// Si el pedido ya estaba pagado con tarjeta, al cancelarlo se reembolsa al cliente.
 export async function setOrderStatus(formData: FormData) {
   const { supabase } = await requireUser(["vendedor", "admin"]);
-  await supabase.rpc("update_order_status", {
-    p_order_id: String(formData.get("order_id")),
-    p_status: String(formData.get("status")),
-  });
+  const orderId = String(formData.get("order_id"));
+  const status = String(formData.get("status"));
+  const { error } = await supabase.rpc("update_order_status", { p_order_id: orderId, p_status: status });
+  if (!error && status === "cancelado" && stripeConfigured()) {
+    try {
+      await refundOrder(orderId);
+    } catch (e) {
+      console.error("No se pudo reembolsar el pedido", orderId, e);
+    }
+  }
   revalidatePath("/perfil");
 }

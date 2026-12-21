@@ -41,6 +41,7 @@ export default function BuyButton({ listing, loggedIn, isOwner, withQty, classNa
         hasStore: listing.has_store,
         delivers: listing.delivers,
         storeAddress: listing.store_address,
+        acceptsCard: listing.accepts_card,
       },
       qty,
     );

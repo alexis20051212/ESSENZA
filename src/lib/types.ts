@@ -14,6 +14,8 @@ export type Profile = {
   account_status: "activo" | "suspendido" | "baneado";
   suspended_until: string | null;
   sanction_note: string | null;
+  stripe_account_id: string | null;
+  stripe_ready: boolean;
   created_at: string;
 };
 
@@ -42,6 +44,7 @@ export type Listing = {
   seller_reviews: number;
   rating: number | null;
   review_count: number;
+  accepts_card: boolean;
 };
 
 export type Product = {
@@ -82,6 +85,10 @@ export type Order = {
   delivery_address: string | null;
   payment_method: "paypal" | "tarjeta" | "efectivo";
   status: "pendiente" | "vendido" | "entregado" | "cancelado";
+  payment_status: "no_aplica" | "pendiente" | "pagado" | "reembolsado";
+  commission_rate: number;
+  commission_amount: number;
+  seller_amount: number | null;
   created_at: string;
   delivered_at: string | null;
 };
@@ -127,6 +134,15 @@ export const ORDER_STATUS: Record<string, string> = {
   vendido: "Vendido",
   entregado: "Entregado",
   cancelado: "Cancelado",
+};
+
+// Comisión de la página sobre los pagos con tarjeta (igual que card_commission_rate() en la base).
+export const CARD_COMMISSION = 0.05;
+
+export const PAYMENT_STATUS: Record<string, string> = {
+  pendiente: "Pago pendiente",
+  pagado: "Pagado",
+  reembolsado: "Reembolsado",
 };
 
 export const PAYMENT_LABEL: Record<string, string> = {

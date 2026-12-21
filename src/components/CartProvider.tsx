@@ -16,6 +16,7 @@ export type CartItem = {
   hasStore: boolean;
   delivers: boolean;
   storeAddress: string | null;
+  acceptsCard?: boolean; // el vendedor ya conectó Stripe
 };
 
 type CartCtx = {
@@ -25,6 +26,7 @@ type CartCtx = {
   remove: (productId: string) => void;
   clear: () => void;
   count: number;
+  loaded: boolean; // ya se leyó el carrito guardado
 };
 
 const Ctx = createContext<CartCtx | null>(null);
@@ -49,6 +51,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const value: CartCtx = {
     items,
+    loaded,
     count: items.reduce((n, i) => n + i.quantity, 0),
     add: (item, qty = 1) =>
       setItems((prev) => {

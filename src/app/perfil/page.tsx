@@ -2,6 +2,8 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import {
   BUYER_REASONS,
+  CARD_COMMISSION,
+  PAYMENT_STATUS,
   ORDER_STATUS,
   PAYMENT_LABEL,
   REPORT_REASONS,
@@ -13,14 +15,36 @@ import {
   type Report,
 } from "@/lib/types";
 import { setOrderStatus } from "@/app/actions/orders";
+import { connectStripe, openStripeDashboard } from "@/app/actions/stripe";
+import { fulfillCheckout, syncSellerAccount } from "@/lib/payments";
+import { stripeConfigured } from "@/lib/stripe";
+import ClearPaidCart from "@/components/ClearPaidCart";
 import ReportForm from "@/components/ReportForm";
 import { Avatar, Empty, PerfumeImage, StatusTag, Stars, VerifiedBadge } from "@/components/ui";
 import { ProfileForm, ReviewForm, StoreForm } from "./forms";
 
-export default async function PerfilPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const { tab: tabParam } = await searchParams;
+export default async function PerfilPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string; pago?: string; session_id?: string; stripe?: string }>;
+}) {
+  const { tab: tabParam, pago, session_id, stripe: stripeParam } = await searchParams;
   const { supabase, user, profile } = await requireUser();
   const isSeller = profile.role === "vendedor";
+  const stripeOn = stripeConfigured();
+
+  // Regreso de Stripe tras pagar: se confirma el pago aquí mismo (además del webhook).
+  let paidNow = false;
+  if (pago === "ok" && session_id && stripeOn) {
+    const { data: mine } = await supabase.from("orders").select("id").eq("stripe_session_id", session_id).eq("buyer_id", user.id).limit(1);
+    if (mine?.length) paidNow = (await fulfillCheckout(session_id).catch(() => ({ paid: false }))).paid;
+  }
+
+  // Regreso del alta en Stripe (o cuenta a medias): se consulta su estado.
+  let stripeReady = profile.stripe_ready;
+  if (isSeller && stripeOn && profile.stripe_account_id && (!stripeReady || stripeParam)) {
+    stripeReady = await syncSellerAccount(profile.stripe_account_id).catch(() => stripeReady);
+  }
 
   const [{ data: purchases }, { data: myReviews }, { data: reportsMade }] = await Promise.all([
     supabase.from("orders").select("*").eq("buyer_id", user.id).order("created_at", { ascending: false }),
@@ -37,7 +61,7 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
     const [s, p, r, st] = await Promise.all([
       supabase.from("orders").select("*").eq("seller_id", user.id).order("created_at", { ascending: false }),
       supabase.from("products").select("*").eq("seller_id", user.id).order("created_at", { ascending: false }),
-      supabase.from("reports").select("*").eq("reported_user_id", user.id).order("created_at", { ascending: false }),
+      supabase.from("reports_received").select("*").order("created_at", { ascending: false }),
       supabase.from("seller_public").select("seller_rating, seller_reviews").eq("id", user.id).maybeSingle(),
     ]);
     sales = (s.data ?? []) as Order[];
@@ -91,6 +115,16 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
       </nav>
 
       <div className="pt-8">
+        {pago === "ok" && (
+          <>
+            <ClearPaidCart />
+            <p className="mb-8 border border-line bg-soft px-4 py-3 text-sm">
+              {paidNow
+                ? "¡Pago recibido! El vendedor ya puede preparar tu pedido."
+                : "Estamos confirmando tu pago con Stripe. Recarga en unos segundos."}
+            </p>
+          </>
+        )}
         {tab === "ventas" && (
           <Section title="Últimas ventas" hint="Marca «Vendido» cuando confirmes el pedido y «Entregado» cuando el cliente lo reciba. Al entregarlo, el cliente podrá calificarte.">
             {sales.length === 0 ? (
@@ -105,6 +139,12 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
                       <p className="text-xs text-muted">
                         {o.quantity} × {money(o.unit_price)} · {PAYMENT_LABEL[o.payment_method]} · {new Date(o.created_at).toLocaleDateString("es")}
                       </p>
+                      {o.payment_method === "tarjeta" && (
+                        <p className="text-xs text-muted">
+                          Comisión ESSENZA ({Math.round(Number(o.commission_rate) * 100)} %): −{money(o.commission_amount)} · Recibes{" "}
+                          <span className="text-ink">{money(o.seller_amount ?? o.total)}</span>
+                        </p>
+                      )}
                       <p className="mt-1 text-xs">
                         Cliente: {o.buyer_name || "—"} {o.buyer_phone && `· ${o.buyer_phone}`}
                       </p>
@@ -118,7 +158,11 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
                     <div className="flex flex-col items-end gap-2">
                       <span className="text-sm">{money(o.total)}</span>
                       <StatusTag>{ORDER_STATUS[o.status]}</StatusTag>
-                      {o.status === "pendiente" && (
+                      {PAYMENT_STATUS[o.payment_status] && <StatusTag>{PAYMENT_STATUS[o.payment_status]}</StatusTag>}
+                      {o.status === "pendiente" && o.payment_status === "pendiente" && (
+                        <p className="max-w-[180px] text-right text-[11px] text-muted">Esperando a que el cliente termine de pagar.</p>
+                      )}
+                      {o.status === "pendiente" && o.payment_status !== "pendiente" && (
                         <div className="flex gap-2">
                           <StatusButton id={o.id} status="vendido" label="Marcar vendido" primary />
                           <StatusButton id={o.id} status="cancelado" label="Cancelar" />
@@ -164,8 +208,16 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
 
         {tab === "tienda" && (
           <Section title="Mi tienda">
-            <div className="max-w-md">
-              <StoreForm profile={profile} />
+            <div className="grid gap-12 lg:grid-cols-2">
+              <div className="max-w-md">
+                <StoreForm profile={profile} />
+              </div>
+              <StripeBox
+                enabled={stripeOn}
+                connected={!!profile.stripe_account_id}
+                ready={stripeReady}
+                error={stripeParam === "error"}
+              />
             </div>
           </Section>
         )}
@@ -211,6 +263,7 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
                     <div className="flex flex-col items-end gap-2">
                       <span className="text-sm">{money(o.total)}</span>
                       <StatusTag>{ORDER_STATUS[o.status]}</StatusTag>
+                      {PAYMENT_STATUS[o.payment_status] && <StatusTag>{PAYMENT_STATUS[o.payment_status]}</StatusTag>}
                     </div>
                   </li>
                 ))}
@@ -233,6 +286,34 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
           </Section>
         )}
       </div>
+    </div>
+  );
+}
+
+function StripeBox({ enabled, connected, ready, error }: { enabled: boolean; connected: boolean; ready: boolean; error: boolean }) {
+  const pct = Math.round(CARD_COMMISSION * 100);
+  return (
+    <div className="max-w-md border border-line p-6">
+      <p className="eyebrow">Pagos con tarjeta</p>
+      <h3 className="mt-2 text-sm uppercase tracking-[0.14em]">
+        {ready ? "Ya aceptas tarjeta" : connected ? "Termina de configurar Stripe" : "Cobra con tarjeta"}
+      </h3>
+      <p className="mt-3 text-xs leading-relaxed text-muted">
+        Los pagos con tarjeta se procesan con Stripe. Recibes el precio de cada venta menos una comisión del {pct} % para
+        ESSENZA, y Stripe deposita el dinero en tu cuenta bancaria. En efectivo no se cobra comisión.
+      </p>
+      {error && <p className="mt-3 text-xs text-red-700">No se pudo abrir Stripe. Inténtalo de nuevo en un momento.</p>}
+      {!enabled ? (
+        <p className="mt-4 text-xs text-muted">El pago con tarjeta aún no está activado en la página.</p>
+      ) : ready ? (
+        <form action={openStripeDashboard} className="mt-5">
+          <button className="btn-outline">Ver mis pagos en Stripe</button>
+        </form>
+      ) : (
+        <form action={connectStripe} className="mt-5">
+          <button className="btn">{connected ? "Continuar configuración" : "Conectar con Stripe"}</button>
+        </form>
+      )}
     </div>
   );
 }

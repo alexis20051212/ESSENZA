@@ -1,36 +1,35 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ESSENZA · Marketplace de perfumes
 
-## Getting Started
+Next.js 16 + Supabase. Diseño minimalista en blanco y negro, al estilo de las tiendas de moda.
 
-First, run the development server:
+## Puesta en marcha
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. Crea un proyecto en [supabase.com](https://supabase.com).
+2. En **SQL Editor** pega y ejecuta todo `supabase/schema.sql` (tablas, roles, seguridad RLS, funciones y buckets de fotos).
+3. Copia `.env.local.example` a `.env.local` y pon la URL y la *publishable key* (Project Settings → API).
+4. `npm install` y `npm run dev` → http://localhost:3000
+5. Para pruebas puedes desactivar la confirmación de correo en Authentication → Providers → Email.
+6. Administrador: regístrate y ejecuta el `update` que está al final de `schema.sql` con tu correo.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Módulos
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Módulo | Dónde |
+|---|---|
+| 1. Registro / login con roles cliente, vendedor y admin | `src/app/registro`, `src/app/login`, `src/app/actions/auth.ts` |
+| 2. Home con menú, buscador y filtros (notas, precio, mejor valorados), detalle del perfume | `src/app/page.tsx`, `src/components/SearchBar.tsx`, `src/app/perfume/[id]` |
+| 3. Carrito: recoger en tienda o domicilio, otra ubicación, PayPal / tarjeta / efectivo | `src/app/carrito` |
+| 4. Perfil: compras, ventas, perfumes publicados, tienda, datos, reportes | `src/app/perfil` |
+| 5. Publicaciones: crear, editar stock, archivar / republicar, eliminar | `src/app/vender` |
+| 6. Reportes de comprador y vendedor | `src/components/ReportForm.tsx` |
+| 7. Calificación (1–5 al perfume y al vendedor) tras «entregado» | `src/app/perfil/forms.tsx` |
+| Admin: reportes, autenticidad, suspender / banear, borrar publicaciones | `src/app/admin` |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Autenticidad
 
-## Learn More
+Cada publicación lleva el código de lote y una foto de la factura o ticket (bucket privado `pruebas`).
+El admin la revisa en **Admin → Autenticidad** y, si la aprueba, aparece la insignia «Original verificado».
+Si el vendedor cambia la prueba, vuelve a quedar pendiente.
 
-To learn more about Next.js, take a look at the following resources:
+## Pendiente
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- PayPal y tarjeta son de demostración: el pedido se registra pero no se cobra. Falta conectar una pasarela (PayPal / Stripe / Mercado Pago).

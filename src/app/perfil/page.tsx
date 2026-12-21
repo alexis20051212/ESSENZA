@@ -300,7 +300,8 @@ function StripeBox({ enabled, connected, ready, error }: { enabled: boolean; con
       </h3>
       <p className="mt-3 text-xs leading-relaxed text-muted">
         Los pagos con tarjeta se procesan con Stripe. Recibes el precio de cada venta menos una comisión del {pct} % para
-        ESSENZA, y Stripe deposita el dinero en tu cuenta bancaria. En efectivo no se cobra comisión.
+        ESSENZA. El dinero se te transfiere cuando marcas el pedido como entregado, y Stripe lo deposita en tu cuenta
+        bancaria. En efectivo no se cobra comisión.
       </p>
       {error && <p className="mt-3 text-xs text-red-700">No se pudo abrir Stripe. Inténtalo de nuevo en un momento.</p>}
       {!enabled ? (

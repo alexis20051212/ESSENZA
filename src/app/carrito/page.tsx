@@ -8,13 +8,13 @@ export default async function CarritoPage({
 }: {
   searchParams: Promise<{ pago?: string; session_id?: string }>;
 }) {
-  const { supabase, profile } = await requireUser();
+  const { supabase, user, profile } = await requireUser();
   const { pago, session_id } = await searchParams;
 
   // El cliente volvió de Stripe sin pagar: se cierra ese pago y se libera el stock reservado.
   let cancelled = false;
   if (pago === "cancelado" && session_id && stripeConfigured()) {
-    const { data: mine } = await supabase.from("orders").select("id").eq("stripe_session_id", session_id).limit(1);
+    const { data: mine } = await supabase.from("orders").select("id").eq("stripe_session_id", session_id).eq("buyer_id", user.id).limit(1);
     if (mine?.length) {
       const stripe = getStripe();
       const session = await stripe.checkout.sessions.retrieve(session_id);

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser, isBlocked } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getStripe, siteUrl, stripeConfigured, toCents } from "@/lib/stripe";
-import { refundOrder } from "@/lib/payments";
+import { refundOrder, releaseToSeller } from "@/lib/payments";
 
 export type CheckoutLine = {
   productId: string;
@@ -87,17 +87,18 @@ export async function placeOrders(
 }
 
 // Módulo 7: el vendedor marca vendido / entregado (o cancela y se repone el stock).
-// Si el pedido ya estaba pagado con tarjeta, al cancelarlo se reembolsa al cliente.
+// Con tarjeta: al cancelar se reembolsa al cliente; al entregar se paga al vendedor.
 export async function setOrderStatus(formData: FormData) {
   const { supabase } = await requireUser(["vendedor", "admin"]);
   const orderId = String(formData.get("order_id"));
   const status = String(formData.get("status"));
   const { error } = await supabase.rpc("update_order_status", { p_order_id: orderId, p_status: status });
-  if (!error && status === "cancelado" && stripeConfigured()) {
+  if (!error && stripeConfigured()) {
     try {
-      await refundOrder(orderId);
+      if (status === "cancelado") await refundOrder(orderId);
+      if (status === "entregado") await releaseToSeller(orderId);
     } catch (e) {
-      console.error("No se pudo reembolsar el pedido", orderId, e);
+      console.error("No se pudo procesar el pago del pedido", orderId, status, e);
     }
   }
   revalidatePath("/perfil");

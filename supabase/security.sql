@@ -54,3 +54,33 @@ create policy "actualizar mi carpeta" on storage.objects for update to authentic
 alter table public.products drop constraint if exists proof_en_carpeta_del_vendedor;
 alter table public.products add constraint proof_en_carpeta_del_vendedor
   check (proof_path is null or split_part(proof_path, '/', 1) = seller_id::text) not valid;
+
+-- 6) Un pedido cuyo dinero ya se transfirió al vendedor no se puede cancelar
+--    (ver update_order_status en la migración no_cancel_after_transfer).
+create or replace function public.update_order_status(p_order_id uuid, p_status text)
+returns void language plpgsql security definer set search_path = public as $$
+declare o orders%rowtype;
+begin
+  select * into o from orders where id = p_order_id for update;
+  if not found or (o.seller_id <> auth.uid() and not is_admin()) then
+    raise exception 'Pedido no encontrado';
+  end if;
+  if not ((o.status = 'pendiente' and p_status in ('vendido', 'cancelado'))
+       or (o.status = 'vendido' and p_status in ('entregado', 'cancelado'))) then
+    raise exception 'Cambio de estado no permitido';
+  end if;
+  if o.payment_status = 'pendiente' and p_status <> 'cancelado' then
+    raise exception 'El pago con tarjeta aún no se ha confirmado';
+  end if;
+  if p_status = 'cancelado' and o.stripe_transfer_id is not null then
+    raise exception 'Este pedido ya se pagó al vendedor; repórtalo para que lo revise el administrador';
+  end if;
+  if p_status = 'cancelado' and o.product_id is not null then
+    update products set stock = stock + o.quantity where id = o.product_id;
+  end if;
+  update orders set status = p_status,
+         delivered_at = case when p_status = 'entregado' then now() else delivered_at end
+  where id = p_order_id;
+end $$;
+revoke execute on function public.update_order_status(uuid, text) from public, anon;
+grant execute on function public.update_order_status(uuid, text) to authenticated;

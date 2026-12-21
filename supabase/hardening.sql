@@ -14,9 +14,10 @@ where id = 'pruebas';
 
 -- ---------- Las fotos solo pueden venir del almacenamiento propio ----------
 -- (evita que alguien ponga enlaces a imágenes de otros sitios para rastrear visitantes)
+-- ⚠ Cambia "dqrcyvaaovswgtppwgnz" por la referencia de TU proyecto de Supabase.
 create or replace function public.own_storage_url(url text, bucket text, owner uuid)
 returns boolean language sql immutable set search_path = public as $$
-  select url ~ ('^https://[a-z0-9]+\.supabase\.co/storage/v1/object/public/'
+  select url ~ ('^https://dqrcyvaaovswgtppwgnz\.supabase\.co/storage/v1/object/public/'
                 || bucket || '/' || owner::text || '/[A-Za-z0-9._-]+$')
      and url !~ '\.\.'
 $$;
@@ -107,6 +108,16 @@ create policy "solo quien recibió el pedido califica" on public.reviews for ins
         and o.product_id is not distinct from reviews.product_id
     )
   );
+
+-- ---------- Validar las restricciones sobre los datos existentes ----------
+-- (si alguna falla, corrige primero las filas que no cumplen)
+alter table public.products validate constraint imagenes_propias;
+alter table public.products validate constraint largos_producto;
+alter table public.products validate constraint proof_en_carpeta_del_vendedor;
+alter table public.profiles validate constraint avatar_propio;
+alter table public.profiles validate constraint largos_perfil;
+alter table public.reviews validate constraint largo_comentario;
+alter table public.reports validate constraint largos_reporte;
 
 -- ---------- Funciones ----------
 create or replace function public.card_commission_rate()

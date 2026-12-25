@@ -1,4 +1,4 @@
-// Funciones de seguridad puras (sin dependencias), probadas en tests/security.test.ts.
+// Funciones de seguridad puras (sin dependencias), probadas en tests/unit.test.mts.
 
 // Destino tras iniciar sesión: solo rutas internas. Evita redirecciones a otros sitios
 // (p. ej. "//x.com", "/\x.com", "https://x.com" o con caracteres de control).
@@ -7,7 +7,10 @@ export function safeNext(next: unknown): string {
   if (!n.startsWith("/") || n.startsWith("//") || n.includes("\\") || /[\u0000-\u001f\u007f]/.test(n)) return "/";
   try {
     const u = new URL(n, "http://localhost");
-    return u.origin === "http://localhost" ? u.pathname + u.search + u.hash : "/";
+    if (u.origin !== "http://localhost") return "/";
+    const out = u.pathname + u.search + u.hash;
+    // Al normalizar, "/.//x.com" se convierte en "//x.com": hay que revisar también el resultado.
+    return out.startsWith("//") ? "/" : out;
   } catch {
     return "/";
   }

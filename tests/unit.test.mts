@@ -21,6 +21,11 @@ test("safeNext: bloquea redirecciones a otros sitios", () => {
     "/\u0000//evil.com",
     " //evil.com",
     "evil.com",
+    // Se vuelven "//evil.com" al normalizar la ruta.
+    "/.//evil.com",
+    "/..//evil.com",
+    "/%2e//evil.com",
+    "/x/..//evil.com",
     "",
     null,
     123,

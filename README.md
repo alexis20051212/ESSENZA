@@ -66,6 +66,30 @@ Configuración (modo prueba):
 - **Cuentas:** contraseñas de 8+ caracteres con letras y números; mensajes que no revelan si un correo ya existe.
   Activa en Supabase → Authentication → **Leaked password protection** para rechazar contraseñas filtradas.
 
+### Pruebas de seguridad
+
+- `npm run test:security` (con `npm run dev` abierto en otra terminal): archivos disfrazados, redirecciones, buscador,
+  cabeceras, webhook y acceso sin sesión. Para probar otro sitio, define `BASE_URL`.
+- `supabase/tests/security_tests.sql` (SQL Editor): 34 ataques como comprador, vendedor, suspendido y visitante.
+  Todo se deshace al final; el resultado esperado es el «error» `RESULTADO: 34/34 pruebas OK`.
+
+## Publicar gratis (Docker + Render)
+
+`Dockerfile` crea el contenedor y `render.yaml` le dice a Render cómo publicarlo.
+
+1. Entra a [render.com](https://render.com) con tu cuenta de GitHub.
+2. **New → Blueprint** y elige el repositorio `ESSENZA`.
+3. Pega `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (está en tu `.env.local`) y confirma. El plan es **Free**.
+4. En Supabase → Authentication → URL Configuration, pon la dirección `https://….onrender.com` como **Site URL**.
+5. Para cobrar con tarjeta, añade en Render → Environment `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` y `SUPABASE_SERVICE_ROLE_KEY`.
+
+Con el plan gratuito, el sitio se duerme tras 15 min sin visitas y la siguiente visita tarda cerca de un minuto.
+Cada `git push` a `main` vuelve a publicar.
+
+Para probar el contenedor en tu computadora (con Docker instalado):
+`docker build --build-arg NEXT_PUBLIC_SUPABASE_URL=… --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=… -t essenza .`
+y `docker run -p 3000:3000 --env-file .env.local essenza`.
+
 ## Pendiente
 
 - PayPal sigue siendo de demostración: el pedido se registra pero no se cobra.

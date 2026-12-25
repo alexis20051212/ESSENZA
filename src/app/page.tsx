@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cleanSearch } from "@/lib/security";
 import { getSession } from "@/lib/auth";
 import type { Listing } from "@/lib/types";
 import ProductCard from "@/components/ProductCard";
@@ -16,8 +17,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
   const { supabase, user } = await getSession();
 
   let query = supabase.from("product_listing").select("*");
-  // Solo letras, números, espacios y guiones: nada que pueda alterar el filtro de la consulta.
-  const q = sp.q?.normalize("NFC").replace(/[^\p{L}\p{N}\s'-]/gu, " ").trim().slice(0, 60);
+  const q = cleanSearch(sp.q);
   if (q) query = query.or(`name.ilike.%${q}%,brand.ilike.%${q}%`);
   if (sp.nota?.trim()) query = query.contains("notes", [sp.nota.trim().toLowerCase().slice(0, 40)]);
   const min = Number(sp.min);

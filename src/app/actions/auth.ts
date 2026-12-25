@@ -3,20 +3,9 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { safeNext } from "@/lib/security";
 
 export type FormState = { error?: string; ok?: string } | undefined;
-
-function safeNext(next: FormDataEntryValue | null) {
-  const n = typeof next === "string" ? next : "";
-  // Solo rutas internas: evita redirecciones a otros sitios (p. ej. "//x.com" o "/\x.com").
-  if (!n.startsWith("/") || n.startsWith("//") || n.includes("\\") || /[\u0000-\u001f]/.test(n)) return "/";
-  try {
-    const u = new URL(n, "http://localhost");
-    return u.origin === "http://localhost" ? u.pathname + u.search + u.hash : "/";
-  } catch {
-    return "/";
-  }
-}
 
 export async function signIn(_: FormState, formData: FormData): Promise<FormState> {
   const supabase = await createClient();

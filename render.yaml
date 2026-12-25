@@ -1,0 +1,14 @@
+# Hosting gratuito en Render: Render lee este archivo y construye el Dockerfile.
+services:
+  - type: web
+    name: essenza-perfumes
+    runtime: docker
+    plan: free
+    region: virginia # la misma zona que la base de Supabase (us-east-1)
+    healthCheckPath: /api/health
+    envVars:
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        value: https://dqrcyvaaovswgtppwgnz.supabase.co
+      # sync: false → Render pide el valor al crear el servicio; no se guarda en GitHub.
+      - key: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+        sync: false

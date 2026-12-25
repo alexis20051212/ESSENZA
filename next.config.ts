@@ -31,6 +31,7 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  output: "standalone", // carpeta mínima para el contenedor (ver Dockerfile)
   // Las páginas dependen de la sesión del usuario (cookies), así que se renderizan por petición.
   cacheComponents: false,
   poweredByHeader: false, // no anunciar que el sitio usa Next.js

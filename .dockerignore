@@ -1,0 +1,12 @@
+# Nada de claves ni archivos locales dentro del contenedor
+.env*
+.git
+.next
+node_modules
+tests
+supabase
+*.md
+*.tsbuildinfo
+Dockerfile
+.dockerignore
+render.yaml

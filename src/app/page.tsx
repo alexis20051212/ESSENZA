@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { cleanSearch } from "@/lib/security";
 import { getSession } from "@/lib/auth";
@@ -5,6 +6,9 @@ import type { Listing } from "@/lib/types";
 import ProductCard from "@/components/ProductCard";
 import { Empty } from "@/components/ui";
 import { EssenceHero } from "@/components/EssenceDrops";
+
+// Los filtros (?q=, ?nota=…) son la misma página para Google.
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 type SP = { q?: string; nota?: string; min?: string; max?: string; orden?: string };
 

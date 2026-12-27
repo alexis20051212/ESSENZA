@@ -73,6 +73,8 @@ Configuración (modo prueba):
 - `supabase/tests/security_tests.sql` (SQL Editor): 34 ataques como comprador, vendedor, suspendido y visitante.
   Todo se deshace al final; el resultado esperado es el «error» `RESULTADO: 34/34 pruebas OK`.
 
+- `supabase/tests/purchase_tests.sql` (SQL Editor): compra, entrega y cancelación con efectivo, PayPal y tarjeta (sin llamar a Stripe).
+
 ## Publicar gratis (Docker + Render)
 
 Publicado en https://essenza-perfumes-coh2.onrender.com
@@ -91,6 +93,11 @@ Cada `git push` a `main` vuelve a publicar.
 Para probar el contenedor en tu computadora (con Docker instalado):
 `docker build --build-arg NEXT_PUBLIC_SUPABASE_URL=… --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=… -t essenza .`
 y `docker run -p 3000:3000 --env-file .env.local essenza`.
+
+## Google
+
+`robots.txt` y `sitemap.xml` se generan solos. La dirección pública está en `src/lib/site.ts`; cámbiala si compras un dominio.
+Solo se indexan el inicio y el registro, porque el detalle de cada perfume pide iniciar sesión.
 
 ## Pendiente
 

@@ -79,7 +79,7 @@ Configuración (modo prueba):
 
 1. Entra a [render.com](https://render.com) con tu cuenta de GitHub.
 2. **New → Blueprint** y elige el repositorio `ESSENZA`.
-3. Pega `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (está en tu `.env.local`) y confirma. El plan es **Free**.
+3. Pulsa **Deploy Blueprint**. El plan es **Free** y los datos públicos de Supabase ya están en `render.yaml`.
 4. En Supabase → Authentication → URL Configuration, pon la dirección `https://….onrender.com` como **Site URL**.
 5. Para cobrar con tarjeta, añade en Render → Environment `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` y `SUPABASE_SERVICE_ROLE_KEY`.
 

@@ -9,6 +9,7 @@ services:
     envVars:
       - key: NEXT_PUBLIC_SUPABASE_URL
         value: https://dqrcyvaaovswgtppwgnz.supabase.co
-      # sync: false → Render pide el valor al crear el servicio; no se guarda en GitHub.
+      # Clave PÚBLICA: la recibe el navegador de cada visitante. Los datos los protege RLS.
+      # Las secretas (Stripe, service_role) nunca van aquí: se ponen en Render → Environment.
       - key: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-        sync: false
+        value: sb_publishable_bjDhHRhLit9Z1NvxroPWLg_3HIn-8Fq

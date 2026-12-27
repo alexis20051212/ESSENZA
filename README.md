@@ -75,6 +75,8 @@ Configuración (modo prueba):
 
 ## Publicar gratis (Docker + Render)
 
+Publicado en https://essenza-perfumes-coh2.onrender.com
+
 `Dockerfile` crea el contenedor y `render.yaml` le dice a Render cómo publicarlo.
 
 1. Entra a [render.com](https://render.com) con tu cuenta de GitHub.

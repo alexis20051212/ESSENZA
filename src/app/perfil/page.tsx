@@ -16,7 +16,7 @@ import {
 } from "@/lib/types";
 import { setOrderStatus } from "@/app/actions/orders";
 import { connectStripe, openStripeDashboard } from "@/app/actions/stripe";
-import { fulfillCheckout, syncSellerAccount } from "@/lib/payments";
+import { fulfillCheckout, settlePendingOrders, syncSellerAccount } from "@/lib/payments";
 import { stripeConfigured } from "@/lib/stripe";
 import ClearPaidCart from "@/components/ClearPaidCart";
 import ReportForm from "@/components/ReportForm";
@@ -47,6 +47,9 @@ export default async function PerfilPage({
   if (isSeller && stripeOn && profile.stripe_account_id && (!stripeReady || stripeParam)) {
     stripeReady = await syncSellerAccount(profile.stripe_account_id).catch(() => stripeReady);
   }
+
+  // Pagos al vendedor o reembolsos que no se completaron en su momento.
+  if (isSeller && stripeOn) await settlePendingOrders(user.id).catch((e) => console.error("No se revisaron los pagos pendientes", e));
 
   const [{ data: purchases }, { data: myReviews }, { data: reportsMade }] = await Promise.all([
     supabase.from("orders").select("*").eq("buyer_id", user.id).order("created_at", { ascending: false }),

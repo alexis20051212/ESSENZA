@@ -110,6 +110,28 @@ export async function refundOrder(orderId: string) {
   await db.from("orders").update({ payment_status: "reembolsado", stripe_refund_id: refund.id }).eq("id", o.id);
 }
 
+// Reintenta lo que quedó a medias en las ventas de un vendedor: entregas sin transferir y
+// cancelaciones sin reembolsar (Stripe falló o no estaba configurado en ese momento).
+// Es seguro repetirlo: cada transferencia y reembolso lleva su clave de idempotencia.
+export async function settlePendingOrders(sellerId: string) {
+  const { data } = await createAdminClient()
+    .from("orders")
+    .select("id, status")
+    .eq("seller_id", sellerId)
+    .eq("payment_method", "tarjeta")
+    .eq("payment_status", "pagado")
+    .in("status", ["entregado", "cancelado"])
+    .is("stripe_transfer_id", null)
+    .limit(20);
+  for (const o of data ?? []) {
+    try {
+      await (o.status === "entregado" ? releaseToSeller(o.id) : refundOrder(o.id));
+    } catch (e) {
+      console.error("Sigue pendiente el dinero del pedido", o.id, o.status, e);
+    }
+  }
+}
+
 // Lee de Stripe si la cuenta del vendedor ya puede recibir dinero y lo guarda.
 export async function syncSellerAccount(accountId: string) {
   const account = await getStripe().accounts.retrieve(accountId);

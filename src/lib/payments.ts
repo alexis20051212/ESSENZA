@@ -1,6 +1,8 @@
 import type Stripe from "stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getStripe, toCents } from "@/lib/stripe";
+import { isBlocked } from "@/lib/auth";
+import type { Profile } from "@/lib/types";
 
 // Lógica de cobro compartida por el webhook y por las páginas de regreso de Stripe.
 // Todo es idempotente: si el webhook y la página llegan a la vez, nada se cobra ni transfiere dos veces.
@@ -53,16 +55,55 @@ export async function releaseToSeller(orderId: string) {
   if (!o || o.status !== "entregado" || o.payment_status !== "pagado" || !o.stripe_payment_intent) return;
   const pi = await getStripe().paymentIntents.retrieve(o.stripe_payment_intent);
   const chargeId = typeof pi.latest_charge === "string" ? pi.latest_charge : pi.latest_charge?.id;
-  await transferToSeller(o as PaidOrder, chargeId);
+  // Si ese cobro ya tiene un reembolso de este pedido (o uno hecho a mano), no se paga al vendedor.
+  if (await findRefund(o.stripe_payment_intent, o.id)) {
+    console.error("El cobro tiene un reembolso: revisar a mano antes de pagar al vendedor", o.id);
+    return;
+  }
+  await transferToSeller(o as PaidOrder, chargeId, pi.transfer_group);
 }
 
-async function transferToSeller(o: PaidOrder, chargeId: string | undefined) {
+// Guarda en el pedido el resultado de Stripe. Si falla se avisa: el siguiente intento lo
+// encontrará en Stripe (ver findTransfer y findRefund) y no volverá a mover dinero.
+async function saveOrder(id: string, values: Record<string, string>) {
+  const { error } = await createAdminClient().from("orders").update(values).eq("id", id);
+  if (error) console.error("Stripe se completó pero no se guardó en el pedido", id, values, error.message);
+}
+
+// Las claves de idempotencia de Stripe caducan, así que antes de mover dinero se busca en
+// Stripe si ya se hizo para este pedido.
+async function findTransfer(group: string, destination: string, orderId: string) {
+  for await (const t of getStripe().transfers.list({ transfer_group: group, destination, limit: 100 }))
+    if (t.metadata?.order_id === orderId) return t;
+  return null;
+}
+
+// Reembolso de este pedido, o uno hecho a mano en Stripe (sin pedido anotado).
+async function findRefund(paymentIntent: string, orderId: string) {
+  for await (const r of getStripe().refunds.list({ payment_intent: paymentIntent, limit: 100 })) {
+    if (r.status === "failed" || r.status === "canceled") continue;
+    if (!r.metadata?.order_id || r.metadata.order_id === orderId) return r;
+  }
+  return null;
+}
+
+async function transferToSeller(o: PaidOrder, chargeId: string | undefined, group: string | null) {
   if (o.stripe_transfer_id || !chargeId) return;
+  if (!group) {
+    console.error("Cobro sin grupo de transferencias: revisar a mano", o.id);
+    return;
+  }
   const db = createAdminClient();
-  const { data: seller } = await db.from("profiles").select("stripe_account_id").eq("id", o.seller_id).single();
+  const { data: seller } = await db.from("profiles").select("stripe_account_id, account_status, suspended_until").eq("id", o.seller_id).single();
   if (!seller?.stripe_account_id) return;
+  // A una cuenta suspendida o baneada no se le paga; queda retenido para que lo revise el admin.
+  if (isBlocked(seller as unknown as Profile)) {
+    console.error("Vendedor bloqueado: pago retenido", o.id);
+    return;
+  }
   try {
-    const transfer = await getStripe().transfers.create(
+    const done = await findTransfer(group, seller.stripe_account_id, o.id);
+    const transfer = done ?? await getStripe().transfers.create(
       {
         amount: toCents(o.seller_amount ?? o.total),
         currency: "mxn",
@@ -72,7 +113,7 @@ async function transferToSeller(o: PaidOrder, chargeId: string | undefined) {
       },
       { idempotencyKey: `transfer-${o.id}` },
     );
-    await db.from("orders").update({ stripe_transfer_id: transfer.id }).eq("id", o.id);
+    await saveOrder(o.id, { stripe_transfer_id: transfer.id });
   } catch (e) {
     // Queda pagado sin transferir: aparece en Stripe y se puede reintentar desde el panel.
     console.error("No se pudo transferir al vendedor", o.id, e);
@@ -103,16 +144,21 @@ export async function refundOrder(orderId: string) {
     console.error("Pedido ya transferido al vendedor: reembolso manual", o.id);
     return;
   }
-  const refund = await getStripe().refunds.create(
+  const done = await findRefund(o.stripe_payment_intent, o.id);
+  if (done && !done.metadata?.order_id) {
+    console.error("El cobro ya tiene un reembolso hecho a mano: revisar", o.id);
+    return;
+  }
+  const refund = done ?? await getStripe().refunds.create(
     { payment_intent: o.stripe_payment_intent, amount: toCents(o.total), metadata: { order_id: o.id } },
     { idempotencyKey: `refund-${o.id}` },
   );
-  await db.from("orders").update({ payment_status: "reembolsado", stripe_refund_id: refund.id }).eq("id", o.id);
+  await saveOrder(o.id, { payment_status: "reembolsado", stripe_refund_id: refund.id });
 }
 
 // Reintenta lo que quedó a medias en las ventas de un vendedor: entregas sin transferir y
 // cancelaciones sin reembolsar (Stripe falló o no estaba configurado en ese momento).
-// Es seguro repetirlo: cada transferencia y reembolso lleva su clave de idempotencia.
+// Es seguro repetirlo: antes de mover dinero se busca en Stripe si ya se hizo.
 export async function settlePendingOrders(sellerId: string) {
   const { data } = await createAdminClient()
     .from("orders")

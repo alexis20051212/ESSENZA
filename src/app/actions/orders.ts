@@ -23,11 +23,11 @@ export type CheckoutResult = {
 export async function placeOrders(
   lines: CheckoutLine[],
   address: string,
-  paymentMethod: "paypal" | "tarjeta" | "efectivo",
+  paymentMethod: "tarjeta" | "efectivo",
 ): Promise<CheckoutResult> {
   const { supabase, user, profile } = await requireUser();
   if (isBlocked(profile)) return { ok: [], errors: lines.map((l) => ({ productId: l.productId, message: "Tu cuenta está suspendida." })) };
-  if (!["paypal", "tarjeta", "efectivo"].includes(paymentMethod))
+  if (!["tarjeta", "efectivo"].includes(paymentMethod))
     return { ok: [], errors: [{ productId: "", message: "Método de pago inválido." }] };
   if (!Array.isArray(lines) || lines.length === 0 || lines.length > 30)
     return { ok: [], errors: [{ productId: "", message: "El carrito no es válido." }] };

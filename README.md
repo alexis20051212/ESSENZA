@@ -17,7 +17,7 @@ Next.js 16 + Supabase. Diseño minimalista en blanco y negro, al estilo de las t
 |---|---|
 | 1. Registro / login con roles cliente, vendedor y admin | `src/app/registro`, `src/app/login`, `src/app/actions/auth.ts` |
 | 2. Home con menú, buscador y filtros (notas, precio, mejor valorados), detalle del perfume | `src/app/page.tsx`, `src/components/SearchBar.tsx`, `src/app/perfume/[id]` |
-| 3. Carrito: recoger en tienda o domicilio, otra ubicación, PayPal / tarjeta / efectivo | `src/app/carrito` |
+| 3. Carrito: recoger en tienda o domicilio, otra ubicación, tarjeta / efectivo | `src/app/carrito` |
 | 4. Perfil: compras, ventas, perfumes publicados, tienda, datos, reportes | `src/app/perfil` |
 | 5. Publicaciones: crear, editar stock, archivar / republicar, eliminar | `src/app/vender` |
 | 6. Reportes de comprador y vendedor | `src/components/ReportForm.tsx` |
@@ -101,5 +101,5 @@ Solo se indexan el inicio y el registro, porque el detalle de cada perfume pide 
 
 ## Pendiente
 
-- PayPal sigue siendo de demostración: el pedido se registra pero no se cobra.
+- PayPal está oculto en el carrito y el servidor lo rechaza, porque todavía no cobra.
 - Comisión sobre pagos en efectivo (hoy no se cobra).

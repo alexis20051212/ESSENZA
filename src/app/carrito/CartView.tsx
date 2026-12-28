@@ -8,8 +8,8 @@ import { money } from "@/lib/types";
 import { placeOrders, type CheckoutResult } from "@/app/actions/orders";
 
 type Delivery = "recoger" | "domicilio";
+// PayPal no se ofrece hasta que cobre de verdad (la base de datos ya lo admite).
 const PAYMENTS = [
-  { id: "paypal", label: "PayPal" },
   { id: "tarjeta", label: "Tarjeta de crédito / débito" },
   { id: "efectivo", label: "Efectivo al recibir / recoger" },
 ] as const;
@@ -199,11 +199,6 @@ export default function CartView({
             {selectedPayment === "tarjeta" && (
               <p className="mt-2 text-xs text-muted">
                 Pagarás en la página segura de Stripe. Tus datos de tarjeta no pasan por ESSENZA.
-              </p>
-            )}
-            {selectedPayment === "paypal" && (
-              <p className="mt-2 text-xs text-muted">
-                Pago de demostración: el pedido se registra, pero aún no se cobra. PayPal se conecta en un siguiente paso.
               </p>
             )}
           </div>

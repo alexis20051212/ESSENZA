@@ -16,7 +16,7 @@ import {
 } from "@/lib/types";
 import { setOrderStatus } from "@/app/actions/orders";
 import { connectStripe, openStripeDashboard } from "@/app/actions/stripe";
-import { fulfillCheckout, settlePendingOrders, syncSellerAccount } from "@/lib/payments";
+import { confirmPendingPayments, fulfillCheckout, settlePendingOrders, syncSellerAccount } from "@/lib/payments";
 import { stripeConfigured } from "@/lib/stripe";
 import ClearPaidCart from "@/components/ClearPaidCart";
 import ReportForm from "@/components/ReportForm";
@@ -47,6 +47,13 @@ export default async function PerfilPage({
   if (isSeller && stripeOn && profile.stripe_account_id && (!stripeReady || stripeParam)) {
     stripeReady = await syncSellerAccount(profile.stripe_account_id).catch(() => stripeReady);
   }
+
+  // Pagos que Stripe cobró (o que vencieron) y aquí siguen sin confirmar.
+  if (stripeOn)
+    await Promise.all([
+      confirmPendingPayments("buyer_id", user.id),
+      ...(isSeller ? [confirmPendingPayments("seller_id", user.id)] : []),
+    ]).catch((e) => console.error("No se revisaron los pagos sin confirmar", e));
 
   // Pagos al vendedor o reembolsos que no se completaron en su momento.
   if (isSeller && stripeOn) await settlePendingOrders(user.id).catch((e) => console.error("No se revisaron los pagos pendientes", e));

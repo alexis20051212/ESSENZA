@@ -156,6 +156,35 @@ export async function refundOrder(orderId: string) {
   await saveOrder(o.id, { payment_status: "reembolsado", stripe_refund_id: refund.id });
 }
 
+// Respaldo del webhook: el cliente pudo pagar y cerrar la ventana antes de volver a la página.
+// Pregunta a Stripe por los pagos sin confirmar de un comprador o vendedor y los pone al día.
+// Los cancelados también se miran: si se pagaron mientras se cancelaban, hay que reembolsar.
+export async function confirmPendingPayments(role: "buyer_id" | "seller_id", userId: string) {
+  const { data } = await createAdminClient()
+    .from("orders")
+    .select("stripe_session_id")
+    .eq(role, userId)
+    .eq("payment_method", "tarjeta")
+    .eq("payment_status", "pendiente")
+    .not("stripe_session_id", "is", null)
+    .gte("created_at", new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString())
+    .order("status", { ascending: false }) // primero vendido y pendiente; al final, cancelado
+    .order("created_at", { ascending: false })
+    .limit(30);
+  const sessions = [...new Set((data ?? []).map((o) => o.stripe_session_id as string))].slice(0, 10);
+  await Promise.all(
+    sessions.map(async (id) => {
+      try {
+        const session = await getStripe().checkout.sessions.retrieve(id);
+        if (session.payment_status === "paid") await fulfillCheckout(id);
+        else if (session.status === "expired") await releaseCheckout(id);
+      } catch (e) {
+        console.error("No se pudo revisar un pago sin confirmar", id, e);
+      }
+    }),
+  );
+}
+
 // Reintenta lo que quedó a medias en las ventas de un vendedor: entregas sin transferir y
 // cancelaciones sin reembolsar (Stripe falló o no estaba configurado en ese momento).
 // Es seguro repetirlo: antes de mover dinero se busca en Stripe si ya se hizo.

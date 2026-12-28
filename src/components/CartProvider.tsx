@@ -49,6 +49,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     if (loaded) localStorage.setItem(KEY, JSON.stringify(items));
   }, [items, loaded]);
 
+  // Si el carrito cambia en otra pestaña (por ejemplo, al pagar), esta se actualiza.
+  useEffect(() => {
+    const sync = (e: StorageEvent) => {
+      if (e.key !== KEY) return;
+      try {
+        setItems(e.newValue ? JSON.parse(e.newValue) : []);
+      } catch {}
+    };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
+
   const value: CartCtx = {
     items,
     loaded,

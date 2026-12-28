@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useCart, type CartItem } from "@/components/CartProvider";
-import { PENDING_KEY } from "@/components/ClearPaidCart";
 import { PerfumeImage } from "@/components/ui";
 import { money } from "@/lib/types";
 import { placeOrders, type CheckoutResult } from "@/app/actions/orders";
@@ -66,7 +65,6 @@ export default function CartView({
       );
       if (r.redirectUrl) {
         // Se paga en Stripe. El carrito se vacía al volver con el pago hecho.
-        sessionStorage.setItem(PENDING_KEY, JSON.stringify(r.ok));
         window.location.href = r.redirectUrl;
         return;
       }

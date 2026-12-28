@@ -35,8 +35,10 @@ export default async function PerfilPage({
 
   // Regreso de Stripe tras pagar: se confirma el pago aquí mismo (además del webhook).
   let paidNow = false;
+  let paidProducts: string[] = [];
   if (pago === "ok" && session_id && stripeOn) {
-    const { data: mine } = await supabase.from("orders").select("id").eq("stripe_session_id", session_id).eq("buyer_id", user.id).limit(1);
+    const { data: mine } = await supabase.from("orders").select("product_id").eq("stripe_session_id", session_id).eq("buyer_id", user.id);
+    paidProducts = (mine ?? []).flatMap((o) => (o.product_id ? [o.product_id as string] : []));
     if (mine?.length) paidNow = (await fulfillCheckout(session_id).catch(() => ({ paid: false }))).paid;
   }
 
@@ -117,7 +119,7 @@ export default async function PerfilPage({
       <div className="pt-8">
         {pago === "ok" && (
           <>
-            <ClearPaidCart />
+            {paidNow && session_id && <ClearPaidCart sessionId={session_id} productIds={paidProducts} />}
             <p className="mb-8 border border-line bg-soft px-4 py-3 text-sm">
               {paidNow
                 ? "¡Pago recibido! El vendedor ya puede preparar tu pedido."

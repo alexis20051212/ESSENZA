@@ -16,17 +16,16 @@ export async function connectStripe() {
     const stripe = getStripe();
     let accountId = profile.stripe_account_id;
     if (!accountId) {
-      // Cuenta v2 con panel Express: «recipient» le permite recibir las transferencias de la página.
-      // Stripe exige que los cobros propios (merchant) y las responsabilidades queden a su cargo.
+      // Cuenta v2 con panel Express que solo recibe transferencias: quien cobra al cliente es ESSENZA.
+      // Con cobros y transferencias separados, Stripe exige que la plataforma asuma comisiones y pérdidas.
       const account = await stripe.v2.core.accounts.create(
         {
           contact_email: user.email,
           display_name: profile.store_name ?? profile.full_name,
           dashboard: "express",
           identity: { country: "mx" },
-          defaults: { currency: "mxn", responsibilities: { fees_collector: "stripe", losses_collector: "stripe" } },
+          defaults: { currency: "mxn", responsibilities: { fees_collector: "application", losses_collector: "application" } },
           configuration: {
-            merchant: { capabilities: { card_payments: { requested: true } } },
             recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } },
           },
           metadata: { profile_id: user.id },

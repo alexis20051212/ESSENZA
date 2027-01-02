@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useCart, type CartItem } from "@/components/CartProvider";
 import { PerfumeImage } from "@/components/ui";
+import LocationPicker from "@/components/map/LocationPicker";
+import type { Point } from "@/lib/geo";
 import { money } from "@/lib/types";
 import { placeOrders, type CheckoutResult } from "@/app/actions/orders";
 
@@ -16,10 +18,12 @@ const PAYMENTS = [
 
 export default function CartView({
   defaultAddress,
+  defaultPlace,
   cardEnabled,
   cancelled,
 }: {
   defaultAddress: string;
+  defaultPlace: Point | null;
   cardEnabled: boolean;
   cancelled: boolean;
 }) {
@@ -27,6 +31,8 @@ export default function CartView({
   const [delivery, setDelivery] = useState<Record<string, Delivery>>({});
   const [useOther, setUseOther] = useState(!defaultAddress);
   const [otherAddress, setOtherAddress] = useState("");
+  const [savedPlace, setSavedPlace] = useState(defaultPlace);
+  const [otherPlace, setOtherPlace] = useState<Point | null>(null);
   const [payment, setPayment] = useState<(typeof PAYMENTS)[number]["id"]>("efectivo");
   const [result, setResult] = useState<CheckoutResult | null>(null);
   const [pending, start] = useTransition();
@@ -62,6 +68,7 @@ export default function CartView({
         items.map((i) => ({ productId: i.productId, quantity: i.quantity, deliveryMethod: methodFor(i.sellerId, i.hasStore) })),
         address,
         selectedPayment,
+        useOther ? otherPlace : savedPlace,
       );
       if (r.redirectUrl) {
         // Se paga en Stripe. El carrito se vacía al volver con el pago hecho.
@@ -80,7 +87,7 @@ export default function CartView({
         {result?.ok.length ? (
           <p className="mt-4 text-sm text-muted">
             ¡Compra realizada! El vendedor confirmará tu pedido. Puedes seguirlo en{" "}
-            <Link href="/perfil" className="text-ink underline">tu perfil</Link>.
+            <Link href="/perfil?tab=compras" className="text-ink underline">tu perfil</Link>.
           </p>
         ) : null}
         <Link href="/" className="btn mt-8">Seguir comprando</Link>
@@ -167,6 +174,13 @@ export default function CartView({
                   className="field mt-2"
                 />
               )}
+              <p className="label mb-2 mt-5">Marca el punto exacto (recomendado)</p>
+              <LocationPicker
+                key={useOther ? "otra" : "guardada"}
+                kind="cliente"
+                value={useOther ? otherPlace : savedPlace}
+                onChange={useOther ? setOtherPlace : setSavedPlace}
+              />
             </div>
           )}
 

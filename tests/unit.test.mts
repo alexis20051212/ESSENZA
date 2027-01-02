@@ -121,3 +121,14 @@ test("checkImage: rechaza archivos de más de 5 MB", async () => {
   big.set(PNG);
   assert.ok("error" in (await checkImage(file(big, "grande.png", "image/png"))));
 });
+
+// ---------- Ubicaciones ----------
+test("geo: acepta puntos válidos y rechaza vacíos o fuera de rango", async () => {
+  const { toPoint, distanceKm, isUuid } = await import("../src/lib/geo.ts");
+  assert.deepEqual(toPoint("19.4326", "-99.1332"), { lat: 19.4326, lng: -99.1332 });
+  for (const [a, b] of [["", ""], [null, null], [91, 0], [0, 181], ["x", "1"], [NaN, 1], [undefined, 3], [[1], [2]]])
+    assert.equal(toPoint(a, b), null);
+  const km = distanceKm({ lat: 19.4326, lng: -99.1332 }, { lat: 20.6597, lng: -103.3496 });
+  assert.ok(km > 450 && km < 475, `CDMX-Guadalajara: ${km}`);
+  assert.equal(isUuid("1 or 1=1"), false);
+});

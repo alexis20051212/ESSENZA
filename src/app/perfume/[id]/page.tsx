@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { money, type Listing } from "@/lib/types";
 import BuyButton from "@/components/BuyButton";
+import { ChatButton } from "@/components/ChatButton";
+import MapView from "@/components/map/MapView";
+import { directionsUrl, isUuid, toPoint } from "@/lib/geo";
 import ReportForm from "@/components/ReportForm";
 import Gallery from "./Gallery";
 import { Avatar, Empty, Stars, VerifiedBadge } from "@/components/ui";
@@ -13,6 +16,7 @@ export default async function PerfumePage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const { supabase, user, profile } = await requireUser();
 
+  if (!isUuid(id)) notFound();
   const { data } = await supabase.from("product_listing").select("*").eq("id", id).maybeSingle();
   if (!data) notFound();
   const p = data as Listing;
@@ -23,6 +27,7 @@ export default async function PerfumePage({ params }: { params: Promise<{ id: st
     .eq("product_id", id)
     .order("created_at", { ascending: false });
 
+  const store = p.has_store ? toPoint(p.store_lat, p.store_lng) : null;
   const isOwner = user.id === p.seller_id;
 
   return (
@@ -75,6 +80,20 @@ export default async function PerfumePage({ params }: { params: Promise<{ id: st
               {p.has_store && p.store_address && <p className="mt-1 truncate text-xs text-muted">{p.store_address}</p>}
             </div>
           </div>
+
+          {store && (
+            <div className="mt-4">
+              <MapView pins={[{ ...store, kind: "tienda", label: p.store_name ?? "Tienda" }]} className="h-56" />
+              <a href={directionsUrl(store)} target="_blank" rel="noopener noreferrer" className="btn-link mt-2 inline-block">
+                Cómo llegar a la tienda
+              </a>
+            </div>
+          )}
+          {!isOwner && (
+            <div className="mt-4">
+              <ChatButton productId={p.id} label="Preguntar al vendedor" />
+            </div>
+          )}
 
           {!isOwner && profile.role !== "admin" && (
             <div className="mt-4">

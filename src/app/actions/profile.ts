@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
+import { toPoint } from "@/lib/geo";
 import { checkImage } from "@/lib/uploads";
 import type { FormState } from "./auth";
 
@@ -13,6 +14,8 @@ export async function updateProfile(_: FormState, formData: FormData): Promise<F
   const address = String(formData.get("address") ?? "").trim();
   if (full_name.length > 80 || phone.length > 30 || address.length > 200)
     return { error: "Algún dato es demasiado largo." };
+
+  const place = toPoint(formData.get("address_lat"), formData.get("address_lng"));
 
   let avatar_url = profile.avatar_url;
   const file = formData.get("avatar");
@@ -31,6 +34,8 @@ export async function updateProfile(_: FormState, formData: FormData): Promise<F
       full_name,
       phone: phone || null,
       address: address || null,
+      address_lat: place?.lat ?? null,
+      address_lng: place?.lng ?? null,
       avatar_url,
     })
     .eq("id", user.id);
@@ -51,9 +56,17 @@ export async function updateStore(_: FormState, formData: FormData): Promise<For
   if (has_store && !store_address) return { error: "Escribe la dirección de la tienda." };
   if (!has_store && !delivers) return { error: "Si no tienes tienda física debes repartir a domicilio." };
 
+  const place = has_store ? toPoint(formData.get("store_lat"), formData.get("store_lng")) : null;
   const { error } = await supabase
     .from("profiles")
-    .update({ store_name, has_store, store_address: has_store ? store_address : null, delivers })
+    .update({
+      store_name,
+      has_store,
+      store_address: has_store ? store_address : null,
+      store_lat: place?.lat ?? null,
+      store_lng: place?.lng ?? null,
+      delivers,
+    })
     .eq("id", user.id);
   if (error) return { error: "No se pudo guardar." };
   revalidatePath("/", "layout");

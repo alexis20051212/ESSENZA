@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser, isBlocked } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getStripe, siteUrl, stripeConfigured, toCents } from "@/lib/stripe";
+import { toPoint, type Point } from "@/lib/geo";
 import { refundOrder, releaseToSeller } from "@/lib/payments";
 
 export type CheckoutLine = {
@@ -24,6 +25,7 @@ export async function placeOrders(
   lines: CheckoutLine[],
   address: string,
   paymentMethod: "tarjeta" | "efectivo",
+  place: Point | null = null, // punto exacto de la entrega a domicilio
 ): Promise<CheckoutResult> {
   const { supabase, user, profile } = await requireUser();
   if (isBlocked(profile)) return { ok: [], errors: lines.map((l) => ({ productId: l.productId, message: "Tu cuenta está suspendida." })) };
@@ -36,6 +38,8 @@ export async function placeOrders(
   if (paymentMethod === "tarjeta" && !stripeConfigured())
     return { ok: [], errors: [{ productId: "", message: "El pago con tarjeta aún no está configurado en la página." }] };
 
+  const point = toPoint(place?.lat, place?.lng);
+
   const result: CheckoutResult = { ok: [], errors: [] };
   const orderIds: string[] = [];
   for (const l of lines) {
@@ -45,6 +49,7 @@ export async function placeOrders(
       p_delivery_method: l.deliveryMethod,
       p_delivery_address: address,
       p_payment_method: paymentMethod,
+      ...(point && l.deliveryMethod === "domicilio" ? { p_lat: point.lat, p_lng: point.lng } : {}),
     });
     if (error) result.errors.push({ productId: l.productId, message: error.message });
     else {

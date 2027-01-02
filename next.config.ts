@@ -5,12 +5,12 @@ const isDev = process.env.NODE_ENV === "development";
 const supabaseHost = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://invalid.supabase.co").host;
 
 // Política de seguridad del contenido: el navegador solo carga scripts, estilos e imágenes
-// de este sitio y de Supabase, y los formularios solo pueden enviar aquí o a Stripe.
+// de este sitio y de Supabase (más las imágenes del mapa de OpenStreetMap), y los formularios solo pueden enviar aquí o a Stripe.
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: https://${supabaseHost}`,
+  `img-src 'self' data: blob: https://${supabaseHost} https://tile.openstreetmap.org`,
   "font-src 'self'",
   `connect-src 'self' https://${supabaseHost} wss://${supabaseHost}${isDev ? " ws:" : ""}`,
   "frame-src 'none'",
@@ -26,7 +26,7 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" }, // nadie puede meter la página en un iframe
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=()" },
   ...(isDev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" }]),
 ];
 

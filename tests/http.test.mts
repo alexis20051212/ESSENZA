@@ -54,7 +54,7 @@ test("cabeceras: CSP, anti-iframe, nosniff y sin X-Powered-By", async (t) => {
 // ---------- Rutas privadas sin sesión ----------
 test("rutas privadas redirigen a /login sin sesión", async (t) => {
   if (!serverUp) return t.skip("el servidor no está corriendo");
-  for (const path of ["/perfil", "/carrito", "/vender", "/admin", `/perfume/${ZERO}`]) {
+  for (const path of ["/perfil", "/carrito", "/vender", "/admin", "/mensajes", `/mensajes/${ZERO}`, `/pedido/${ZERO}`, `/perfume/${ZERO}`]) {
     const r = await page(path);
     assert.ok([302, 303, 307, 308].includes(r.status), `${path} devolvió ${r.status}`);
     assert.match(r.headers.get("location") ?? "", /\/login\?next=/, `${path} no manda a login`);
@@ -87,7 +87,7 @@ test("buscador: entradas maliciosas no rompen la página ni se reflejan", async 
 // ---------- API de Supabase sin sesión (lo que podría intentar cualquiera) ----------
 test("Supabase: sin sesión no se leen perfiles, pedidos ni reportes", async (t) => {
   if (!hasSb()) return t.skip("faltan las variables de Supabase");
-  for (const table of ["profiles", "orders", "reports", "reports_received"]) {
+  for (const table of ["profiles", "orders", "reports", "reports_received", "order_locations", "conversations", "messages"]) {
     const r = await sb(`/rest/v1/${table}?select=*&limit=5`);
     const data = r.ok ? await r.json() : [];
     assert.ok(!r.ok || (Array.isArray(data) && data.length === 0), `${table} expuso ${JSON.stringify(data).slice(0, 120)}`);
@@ -126,4 +126,16 @@ test("Supabase: las facturas privadas no se pueden leer ni listar sin sesión", 
   const items = list.ok ? await list.json() : [];
   assert.ok(!list.ok || (Array.isArray(items) && items.length === 0), "se pudieron listar las pruebas");
   assert.ok(!(await fetch(`${SB_URL}/storage/v1/object/public/pruebas/x.png`)).ok, "el bucket de pruebas es público");
+});
+
+// ---------- Mapa y chat ----------
+test("mapa y chat: sin sesión no dan datos", async (t) => {
+  if (!serverUp) return t.skip("el servidor no está corriendo");
+  for (const path of [`/api/pedido/${ZERO}/ubicacion`, `/api/mensajes/${ZERO}`, "/api/mensajes/sin-leer"])
+    assert.equal((await page(path)).status, 401, path);
+  if (!hasSb()) return;
+  for (const fn of ["my_chats", "unread_messages"]) {
+    const r = await sb(`/rest/v1/rpc/${fn}`, { method: "POST", body: "{}" });
+    assert.ok([401, 403, 404].includes(r.status), `${fn} devolvió ${r.status}`);
+  }
 });

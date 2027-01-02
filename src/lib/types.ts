@@ -7,9 +7,13 @@ export type Profile = {
   avatar_url: string | null;
   phone: string | null;
   address: string | null;
+  address_lat: number | null;
+  address_lng: number | null;
   has_store: boolean;
   store_name: string | null;
   store_address: string | null;
+  store_lat: number | null;
+  store_lng: number | null;
   delivers: boolean;
   account_status: "activo" | "suspendido" | "baneado";
   suspended_until: string | null;
@@ -45,6 +49,8 @@ export type Listing = {
   rating: number | null;
   review_count: number;
   accepts_card: boolean;
+  store_lat: number | null;
+  store_lng: number | null;
 };
 
 export type Product = {
@@ -83,6 +89,8 @@ export type Order = {
   total: number;
   delivery_method: "recoger" | "domicilio";
   delivery_address: string | null;
+  dest_lat: number | null;
+  dest_lng: number | null;
   payment_method: "paypal" | "tarjeta" | "efectivo";
   status: "pendiente" | "vendido" | "entregado" | "cancelado";
   payment_status: "no_aplica" | "pendiente" | "pagado" | "reembolsado";
@@ -154,3 +162,18 @@ export const PAYMENT_LABEL: Record<string, string> = {
 export function money(n: number) {
   return new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(Number(n));
 }
+
+export type Chat = {
+  id: string;
+  other_id: string;
+  other_name: string;
+  other_avatar: string | null;
+  i_am_seller: boolean;
+  product_id: string | null;
+  product_name: string | null;
+  last_body: string | null;
+  last_message_at: string | null;
+  unread: number;
+};
+
+export type ChatMessage = { id: number; sender_id: string; body: string; created_at: string };

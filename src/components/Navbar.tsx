@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { getSession, isBlocked } from "@/lib/auth";
 import { signOut } from "@/app/actions/auth";
 import SearchBar from "./SearchBar";
+import MessagesLink from "./MessagesLink";
 import CartLink from "./CartLink";
 
 export default async function Navbar() {
@@ -47,6 +48,7 @@ export default async function Navbar() {
               <Link href="/perfil" className="hover:opacity-60">
                 Perfil
               </Link>
+              <MessagesLink />
               <CartLink />
               <form action={signOut}>
                 <button className="uppercase tracking-[0.18em] hover:opacity-60">Cerrar sesión</button>

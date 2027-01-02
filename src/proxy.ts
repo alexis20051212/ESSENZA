@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // Rutas que exigen haber iniciado sesión.
-const PROTECTED = ["/perfume", "/carrito", "/perfil", "/vender", "/admin"];
+const PROTECTED = ["/perfume", "/carrito", "/perfil", "/vender", "/admin", "/pedido", "/mensajes"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });

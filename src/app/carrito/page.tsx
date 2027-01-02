@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/auth";
 import { stripeConfigured, getStripe } from "@/lib/stripe";
 import { fulfillCheckout, releaseCheckout } from "@/lib/payments";
+import { toPoint } from "@/lib/geo";
 import CartView from "./CartView";
 
 export default async function CarritoPage({
@@ -28,5 +29,12 @@ export default async function CarritoPage({
     }
   }
 
-  return <CartView defaultAddress={profile.address ?? ""} cardEnabled={stripeConfigured()} cancelled={cancelled} />;
+  return (
+    <CartView
+      defaultAddress={profile.address ?? ""}
+      defaultPlace={toPoint(profile.address_lat, profile.address_lng)}
+      cardEnabled={stripeConfigured()}
+      cancelled={cancelled}
+    />
+  );
 }

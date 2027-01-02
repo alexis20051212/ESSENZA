@@ -5,7 +5,7 @@ Next.js 16 + Supabase. Diseño minimalista en blanco y negro, al estilo de las t
 ## Puesta en marcha
 
 1. Crea un proyecto en [supabase.com](https://supabase.com).
-2. En **SQL Editor** ejecuta, en este orden, `supabase/schema.sql` (tablas, roles, RLS, funciones y buckets), `supabase/stripe.sql` (pagos y comisión), `supabase/security.sql` y `supabase/hardening.sql`.
+2. En **SQL Editor** ejecuta, en este orden, `supabase/schema.sql` (tablas, roles, RLS, funciones y buckets), `supabase/stripe.sql` (pagos y comisión), `supabase/security.sql`, `supabase/hardening.sql` y `supabase/mapa-chat.sql`.
 3. Copia `.env.local.example` a `.env.local` y pon la URL y la *publishable key* (Project Settings → API).
 4. `npm install` y `npm run dev` → http://localhost:3000
 5. Para pruebas puedes desactivar la confirmación de correo en Authentication → Providers → Email.

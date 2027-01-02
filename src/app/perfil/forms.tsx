@@ -4,6 +4,8 @@ import { useActionState, useState } from "react";
 import { updateProfile, updateStore } from "@/app/actions/profile";
 import { createReview } from "@/app/actions/community";
 import type { Profile } from "@/lib/types";
+import { toPoint } from "@/lib/geo";
+import { LocationField } from "@/components/map/LocationPicker";
 
 function Msg({ state }: { state: { error?: string; ok?: string } | undefined }) {
   if (state?.error) return <p className="text-xs text-red-700">{state.error}</p>;
@@ -26,6 +28,11 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       <div>
         <label className="label">Mi ubicación / dirección</label>
         <input name="address" defaultValue={profile.address ?? ""} className="field" />
+      </div>
+      <div>
+        <span className="label mb-2">Punto exacto en el mapa (opcional)</span>
+        <LocationField name="address" kind="cliente" initial={toPoint(profile.address_lat, profile.address_lng)} />
+        <p className="mt-1 text-xs text-muted">Solo lo ve el vendedor al que le compras con entrega a domicilio.</p>
       </div>
       <div>
         <label className="label">Foto de perfil</label>
@@ -51,10 +58,17 @@ export function StoreForm({ profile }: { profile: Profile }) {
         Tengo tienda física (los clientes pueden recoger)
       </label>
       {hasStore && (
-        <div>
-          <label className="label">Dirección de la tienda</label>
-          <input name="store_address" defaultValue={profile.store_address ?? ""} className="field" required />
-        </div>
+        <>
+          <div>
+            <label className="label">Dirección de la tienda</label>
+            <input name="store_address" defaultValue={profile.store_address ?? ""} className="field" required />
+          </div>
+          <div>
+            <span className="label mb-2">Punto exacto de la tienda (opcional)</span>
+            <LocationField name="store" kind="tienda" initial={toPoint(profile.store_lat, profile.store_lng)} />
+            <p className="mt-1 text-xs text-muted">Es público: los clientes lo verán en tus perfumes.</p>
+          </div>
+        </>
       )}
       <label className="flex items-center gap-3 text-sm">
         <input type="checkbox" name="delivers" defaultChecked={profile.delivers} className="accent-black" />

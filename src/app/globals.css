@@ -65,3 +65,22 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .essence-stain { animation: none; }
 }
+
+/* ---------- Mapa ---------- */
+/* Leaflet coloca el marcador con «transform», por eso el giro va en el elemento interior. */
+.map-pin > span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  background: var(--color-ink);
+  color: #fff;
+  font-size: 12px;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 0.4);
+  transform: rotate(-45deg);
+}
+.map-pin b { transform: rotate(45deg); }
+.map-pin-tienda > span { background: #7a5c3e; }
+.map-pin-vendedor > span { background: #1d6b45; }

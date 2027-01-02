@@ -19,6 +19,7 @@ import { connectStripe, openStripeDashboard } from "@/app/actions/stripe";
 import { confirmPendingPayments, fulfillCheckout, settlePendingOrders, syncSellerAccount } from "@/lib/payments";
 import { stripeConfigured } from "@/lib/stripe";
 import ClearPaidCart from "@/components/ClearPaidCart";
+import { ChatButton } from "@/components/ChatButton";
 import ReportForm from "@/components/ReportForm";
 import { Avatar, Empty, PerfumeImage, StatusTag, Stars, VerifiedBadge } from "@/components/ui";
 import { ProfileForm, ReviewForm, StoreForm } from "./forms";
@@ -163,6 +164,7 @@ export default async function PerfilPage({
                       <p className="text-xs text-muted">
                         {o.delivery_method === "recoger" ? "Recoge en tienda" : `Entregar en: ${o.delivery_address}`}
                       </p>
+                      <OrderLinks id={o.id} map={o.delivery_method === "recoger" ? "Ver mapa" : "Mapa y entrega"} chat="Chatear con el cliente" />
                       <div className="mt-2">
                         <ReportForm reportedUserId={o.buyer_id} orderId={o.id} productId={o.product_id} reasons={SELLER_REASONS} label="Reportar comprador" />
                       </div>
@@ -266,6 +268,7 @@ export default async function PerfilPage({
                       <p className="text-xs text-muted">
                         {o.delivery_method === "recoger" ? `Recoger en: ${o.delivery_address ?? "la tienda"}` : `Envío a: ${o.delivery_address}`}
                       </p>
+                      <OrderLinks id={o.id} map={o.delivery_method === "recoger" ? "Dónde recoger" : "Seguir mi pedido"} chat="Chatear con el vendedor" />
                       {o.status === "entregado" && !reviewed.has(o.id) && <ReviewForm orderId={o.id} />}
                       {reviewed.has(o.id) && <p className="mt-2 text-xs text-muted">✓ Ya calificaste esta compra</p>}
                       <div className="mt-2">
@@ -327,6 +330,15 @@ function StripeBox({ enabled, connected, ready, error }: { enabled: boolean; con
           <button className="btn">{connected ? "Continuar configuración" : "Conectar con Stripe"}</button>
         </form>
       )}
+    </div>
+  );
+}
+
+function OrderLinks({ id, map, chat }: { id: string; map: string; chat: string }) {
+  return (
+    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+      <Link href={`/pedido/${id}`} className="btn-link">{map}</Link>
+      <ChatButton orderId={id} label={chat} link />
     </div>
   );
 }

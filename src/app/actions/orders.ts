@@ -5,7 +5,7 @@ import { requireUser, isBlocked } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getStripe, siteUrl, stripeConfigured, toCents } from "@/lib/stripe";
 import { toPoint, type Point } from "@/lib/geo";
-import { refundOrder, releaseToSeller } from "@/lib/payments";
+import { productsPayableByCard, refundOrder, releaseToSeller } from "@/lib/payments";
 
 export type CheckoutLine = {
   productId: string;
@@ -42,7 +42,12 @@ export async function placeOrders(
 
   const result: CheckoutResult = { ok: [], errors: [] };
   const orderIds: string[] = [];
+  const payable = paymentMethod === "tarjeta" ? await productsPayableByCard(lines.map((l) => String(l?.productId))) : null;
   for (const l of lines) {
+    if (payable && !payable.has(l.productId)) {
+      result.errors.push({ productId: l.productId, message: "Esta tienda no acepta pagos con tarjeta por ahora. Elige efectivo." });
+      continue;
+    }
     const { data, error } = await supabase.rpc("place_order", {
       p_product_id: l.productId,
       p_quantity: l.quantity,

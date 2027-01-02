@@ -207,10 +207,36 @@ export async function settlePendingOrders(sellerId: string) {
   }
 }
 
+async function accountReady(accountId: string) {
+  const account = await getStripe().accounts.retrieve(accountId);
+  return Boolean(account.details_submitted && account.capabilities?.transfers === "active");
+}
+
+// De estos perfumes, cuáles se pueden cobrar con tarjeta aquí. La base se comparte entre la página
+// publicada (Stripe real) y el entorno de prueba, así que stripe_ready no basta: la cuenta del
+// vendedor tiene que existir en el Stripe de ESTA página. Si no, el cliente pagaría dinero real
+// que nunca podría llegar a una tienda de prueba. Ante cualquier duda, no se cobra.
+export async function productsPayableByCard(productIds: string[]) {
+  const db = createAdminClient();
+  const { data: products } = await db.from("products").select("id, seller_id").in("id", productIds);
+  const sellerIds = [...new Set((products ?? []).map((p) => p.seller_id as string))];
+  const { data: sellers } = await db.from("profiles").select("id, stripe_account_id").in("id", sellerIds);
+  const ready = new Set<string>();
+  await Promise.all(
+    (sellers ?? []).map(async (s) => {
+      try {
+        if (s.stripe_account_id && (await accountReady(s.stripe_account_id))) ready.add(s.id);
+      } catch (e) {
+        console.error("La cuenta del vendedor no está disponible en este Stripe", s.id, e instanceof Error ? e.message : e);
+      }
+    }),
+  );
+  return new Set((products ?? []).filter((p) => ready.has(p.seller_id)).map((p) => p.id as string));
+}
+
 // Lee de Stripe si la cuenta del vendedor ya puede recibir dinero y lo guarda.
 export async function syncSellerAccount(accountId: string) {
-  const account = await getStripe().accounts.retrieve(accountId);
-  const ready = Boolean(account.details_submitted && account.capabilities?.transfers === "active");
+  const ready = await accountReady(accountId);
   await createAdminClient().from("profiles").update({ stripe_ready: ready }).eq("stripe_account_id", accountId);
   return ready;
 }

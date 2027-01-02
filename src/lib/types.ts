@@ -145,7 +145,7 @@ export const ORDER_STATUS: Record<string, string> = {
 };
 
 // Comisión de la página sobre los pagos con tarjeta (igual que card_commission_rate() en la base).
-export const CARD_COMMISSION = 0.05;
+export const CARD_COMMISSION = 0.12;
 
 export const PAYMENT_STATUS: Record<string, string> = {
   pendiente: "Pago pendiente",

@@ -37,6 +37,11 @@ export async function connectStripe() {
       if (error) throw error;
     }
 
+    // Depósito al banco una vez por semana: Stripe cobra a la página por cada depósito.
+    await stripe.accounts.update(accountId, {
+      settings: { payouts: { schedule: { interval: "weekly", weekly_payout_days: ["friday"] } } },
+    });
+
     const base = await siteUrl();
     const link = await stripe.v2.core.accountLinks.create({
       account: accountId,

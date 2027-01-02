@@ -121,7 +121,7 @@ alter table public.reports validate constraint largos_reporte;
 
 -- ---------- Funciones ----------
 create or replace function public.card_commission_rate()
-returns numeric language sql immutable set search_path = public as $$ select 0.05::numeric $$;
+returns numeric language sql immutable set search_path = public as $$ select 0.12::numeric $$;
 
 -- is_active_user no hace falta sin sesión (evita consultar si una cuenta está suspendida).
 revoke execute on function public.is_active_user(uuid) from public, anon;

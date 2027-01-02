@@ -17,7 +17,7 @@ type PaidOrder = {
 };
 
 // El pago se completó: marca los pedidos como pagados. El dinero se queda retenido en la
-// cuenta de la página y al vendedor se le transfiere su parte (total − 5 %) solo cuando
+// cuenta de la página y al vendedor se le transfiere su parte (total − comisión) solo cuando
 // marca el pedido como «entregado» (ver releaseToSeller). Así, si se cancela antes, el
 // reembolso al comprador sale íntegro del dinero retenido.
 export async function fulfillCheckout(sessionId: string) {

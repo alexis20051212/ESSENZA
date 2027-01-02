@@ -30,12 +30,12 @@ Cada publicación lleva el código de lote y una foto de la factura o ticket (bu
 El admin la revisa en **Admin → Autenticidad** y, si la aprueba, aparece la insignia «Original verificado».
 Si el vendedor cambia la prueba, vuelve a quedar pendiente.
 
-## Pagos con tarjeta (Stripe Connect, 5 % de comisión)
+## Pagos con tarjeta (Stripe Connect, 12 % de comisión)
 
 - El comprador paga en la página segura de Stripe (Checkout). Los datos de la tarjeta nunca pasan por ESSENZA.
 - El cobro entra a la cuenta Stripe de la página y queda retenido. Cuando el vendedor marca el pedido como
   **entregado**, se le transfiere su parte:
-  **total − 5 %** (`card_commission_rate()` en la base y `CARD_COMMISSION` en `src/lib/types.ts`).
+  **total − 12 %** (`card_commission_rate()` en la base y `CARD_COMMISSION` en `src/lib/types.ts`).
   La tarifa de Stripe por procesar la tarjeta la paga la página, de su comisión.
 - Cada vendedor conecta su cuenta en **Perfil → Mi tienda → Conectar con Stripe**. Hasta entonces sus perfumes solo se pagan en efectivo.
 - El stock se reserva 30 min mientras se paga; si el pago se cancela o vence, se libera.

@@ -44,7 +44,7 @@ create index if not exists orders_stripe_session_idx on public.orders (stripe_se
 
 -- Comisión de la página sobre los pagos con tarjeta.
 create or replace function public.card_commission_rate()
-returns numeric language sql immutable as $$ select 0.05::numeric $$;
+returns numeric language sql immutable as $$ select 0.12::numeric $$;
 
 create or replace function public.place_order(
   p_product_id uuid, p_quantity integer, p_delivery_method text,

@@ -52,12 +52,12 @@ begin
   reset role;
   if (select stock from products where id = prod) <> 6 then fails := array_append(fails, 'stock tras cancelar'); end if;
 
-  total := total + 1;  -- 9. tarjeta: 5 % de comisión y pago pendiente
+  total := total + 1;  -- 9. tarjeta: 12 % de comisión y pago pendiente
   perform set_config('request.jwt.claims', como_buyer, true);
   set local role authenticated;
   oid := place_order(prod, 1, 'recoger', null, 'tarjeta');
   select * into o from orders where id = oid;
-  if o.total <> 510 or o.commission_amount <> 25.50 or o.seller_amount <> 484.50 or o.payment_status <> 'pendiente' then
+  if o.total <> 510 or o.commission_amount <> 61.20 or o.seller_amount <> 448.80 or o.payment_status <> 'pendiente' then
     fails := array_append(fails, 'tarjeta: comisión'); end if;
 
   total := total + 1;  -- 10. no se puede avanzar sin pagar
